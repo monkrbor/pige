@@ -1,0 +1,1 @@
+{"id":"./","name":"Pigé","short_name":"Pigé","description":"Tes notes en photo, des fiches, un quiz.","lang":"fr","start_url":"./","scope":"./","display":"standalone","background_color":"#ffe94d","theme_color":"#ffe94d","icons":[{"src":"icone.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}],"categories":["education"]}

@@ -1,0 +1,16 @@
+// Le cours d'exemple, au format exact demandé à Claude.
+export const EXEMPLE = String.raw`{"titre":"La photosynthèse","matiere":"SVT"}
+{"fiche":"Le principe","points":["La plante fabrique sa **matière organique** avec de l'eau, du CO₂ et de la lumière.","Tout se passe dans les **chloroplastes** des cellules vertes.","La **chlorophylle** capte l'énergie de la lumière.","Bilan : 6 CO₂ + 6 H₂O → **C₆H₁₂O₆** + 6 O₂"]}
+{"fiche":"Ce qui entre","points":["Le CO₂ entre par les **stomates**, de petits orifices sous les feuilles.","L'eau et les sels minéraux sont puisés par les **racines**.","La **sève brute** les monte jusqu'aux feuilles par le xylème."]}
+{"fiche":"Ce qui sort","points":["Du **glucose**, mis en réserve sous forme d'**amidon**.","Du **dioxygène**, rejeté dans l'air.","La **sève élaborée** distribue les sucres par le phloème."]}
+{"fiche":"Autotrophe ou hétérotrophe","points":["Un **autotrophe** fabrique sa matière organique à partir de matière minérale.","Un **hétérotrophe** doit en consommer : animaux, champignons.","La plante **respire** jour et nuit. La photosynthèse, elle, s'arrête dans le noir."]}
+{"q":"Où se déroule la photosynthèse dans la cellule ?","r":"Dans les chloroplastes","faux":["Dans le noyau","Dans les mitochondries","Dans la vacuole"],"pourquoi":"Les chloroplastes contiennent la chlorophylle, qui capte la lumière.","de":1}
+{"q":"Par où le CO₂ entre-t-il dans la feuille ?","r":"Par les stomates","faux":["Par les racines","Par le xylème","Par les chloroplastes"],"pourquoi":"Les stomates sont de petits orifices, surtout sous les feuilles.","de":2}
+{"q":"Quel est le bilan de la photosynthèse ?","r":"6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂","faux":[],"pourquoi":"Du CO₂ et de l'eau donnent du glucose et du dioxygène.","de":1}
+{"q":"Sous quelle forme la plante stocke-t-elle le glucose ?","r":"L'amidon","faux":["La cellulose","Le glycogène","Le saccharose"],"pourquoi":"Le glycogène, c'est la réserve des animaux.","de":3}
+{"q":"Que transporte la sève brute ?","r":"L'eau et les sels minéraux","faux":["Les sucres","Le dioxygène","La chlorophylle"],"pourquoi":"Elle monte des racines vers les feuilles. Les sucres voyagent dans la sève élaborée.","de":2}
+{"q":"Quel gaz la photosynthèse rejette-t-elle ?","r":"Le dioxygène","faux":["Le dioxyde de carbone","Le diazote","La vapeur d'eau"],"pourquoi":"Le CO₂ est consommé, l'O₂ est rejeté.","de":3}
+{"q":"Quelle molécule capte l'énergie lumineuse ?","r":"La chlorophylle","faux":["L'amidon","Le glucose","L'hémoglobine"],"pourquoi":"C'est aussi elle qui donne leur couleur verte aux feuilles.","de":1}
+{"q":"C'est quoi, un organisme autotrophe ?","r":"Il fabrique sa matière organique à partir de matière minérale","faux":[],"pourquoi":"Les plantes vertes le sont. Les animaux et les champignons sont hétérotrophes.","de":4}
+{"q":"Quel vaisseau transporte la sève élaborée ?","r":"Le phloème","faux":["Le xylème","Le stomate","La nervure centrale"],"pourquoi":"Le xylème transporte la sève brute.","de":3}
+{"q":"La nuit, que fait la plante ?","r":"Elle respire","faux":["Elle fait la photosynthèse au ralenti","Elle ne fait plus rien","Elle produit du dioxygène"],"pourquoi":"Sans lumière, pas de photosynthèse. La respiration continue jour et nuit.","de":4}`;

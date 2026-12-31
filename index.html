@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Pigé</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://api.anthropic.com https://api.mistral.ai https://generativelanguage.googleapis.com https://openrouter.ai; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png"><meta name="theme-color" content="#ffe94d">
+<meta name="description" content="Application de révision en français. On prend ses notes de cours en photo ou on glisse un PDF, une IA (Claude ou une autre) en tire des fiches bristol surlignées, puis un quiz pose des questions et revient plus souvent sur celles qui sont ratées. Date du contrôle, contrôle blanc noté sur 20, exercices corrigés, rédactions notées, lecture à voix haute. Couleurs de surligneur fluo sur papier blanc, encre bleue. Aussi : flashcards, fiches de révision, cartes mémo, répétition espacée.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Playwrite+FR+Moderne:wght@400&display=swap">
+<style>
+:root{color-scheme:light dark;--e0:#18206b;--encre:light-dark(#18206b,#eef0ff);--doux:light-dark(#5a62a3,#aeb5e6);--fond:light-dark(#fff,#0f1330);--papier:light-dark(#fff,#1c2350);--trait:light-dark(#dbe1fa,#303a78);--bande:light-dark(#ffe94d,#1a2050);--plein:light-dark(#18206b,#ffe94d);--surplein:light-dark(#fff,#18206b);--ok:light-dark(#8df0a8,#1c5c3b);--non:light-dark(#ff9ecb,#6d2350);--rouge:light-dark(#d81b55,#ff86ab);--f:#ffe94d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.5 Lexend,'Trebuchet MS',sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+h1{font-size:clamp(34px,9vw,52px);line-height:1.05;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+h2{font-size:23px;line-height:1.2;letter-spacing:-.015em;font-weight:600}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--encre);outline-offset:3px;border-radius:8px}[tabindex="-1"]:focus{outline:none}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#app{min-height:100%;display:flex;flex-direction:column}
+.l{width:100%;max-width:760px;margin-inline:auto;padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}
+.large{max-width:1160px}
+
+.logo{font:400 27px/1.6 'Playwrite FR Moderne',cursive;position:relative;isolation:isolate;padding-inline:4px}
+.logo::before{content:'';position:absolute;z-index:-1;inset:46% -6px 16% -4px;background:light-dark(#fff,#8a7f33);border-radius:5px 12px 4px 14px;transform:rotate(-2deg)}
+header.l{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:max(12px,env(safe-area-inset-top));min-height:64px}
+claude-share{--claude-color:var(--encre);--claude-background:transparent;--claude-height:44px;--claude-font-family:Lexend}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:60px;padding:10px 26px;border-radius:18px;background:var(--plein);color:var(--surplein);font-weight:600;font-size:18px;transition:transform .12s}
+.b:active,.choix button:active{transform:scale(.97)}
+.b2{background:none;color:var(--encre);box-shadow:inset 0 0 0 2px var(--encre)}
+.b[disabled]{opacity:.45;cursor:default}
+.lien{color:inherit;min-height:44px;font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;display:inline-flex;align-items:center;gap:8px}
+.rond{width:48px;height:48px;margin-left:-12px;display:grid;place-items:center;border-radius:50%}
+.sous{color:var(--doux)}
+mark{background:var(--f);color:var(--e0);border-radius:4px 7px 3px 8px;padding:.04em .22em;margin-inline:-.06em;box-decoration-break:clone;-webkit-box-decoration-break:clone;font-weight:500}
+
+/* La fiche bristol : petits carreaux, coin rond */
+.bristol{background-color:var(--papier);background-image:linear-gradient(var(--trait) 1px,transparent 1px),linear-gradient(90deg,var(--trait) 1px,transparent 1px);background-size:20px 20px;background-position:-1px -1px;border-radius:14px;box-shadow:0 0 0 1px var(--trait),0 10px 24px -12px #18206b55;position:relative}
+
+/* Accueil */
+.bande{overflow-x:clip;background:var(--bande);padding-bottom:34px}
+.accueil{display:grid;gap:26px;align-items:center;padding-top:10px}
+.pile{position:relative;height:250px;width:100%;max-width:330px;margin:14px auto 0;display:block;text-align:left}
+.pile .bristol{position:absolute;inset:0;padding:22px;transform-origin:50% 100%;transition:transform .25s}
+.pile .bristol:nth-child(1){transform:rotate(7deg) translate(12px,4px);background-color:#ff9ecb}
+.pile .bristol:nth-child(2){transform:rotate(-5deg) translate(-8px,2px);background-color:#8fdcff}
+.pile .bristol:nth-child(1),.pile .bristol:nth-child(2){background-image:none}
+.pile .bristol:nth-child(3){display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.pile:hover .bristol:nth-child(1){transform:rotate(11deg) translate(20px,2px)}.pile:hover .bristol:nth-child(2){transform:rotate(-9deg) translate(-16px,0)}
+.pile .q{font-size:22px;line-height:1.28;font-weight:600;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.actions{display:grid;gap:12px}
+.rayon{padding-block:26px 34px;display:grid;gap:4px}
+.cours{display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:center;width:100%;text-align:left;padding:18px 0;border-bottom:1px solid var(--trait)}
+/* L'avancement, c'est le coup de surligneur sur le titre */
+.stab{font-size:22px;line-height:1.35;font-weight:600;letter-spacing:-.01em}
+.stab span{--c:light-dark(var(--f),color-mix(in srgb,var(--f) 45%,transparent));background:linear-gradient(var(--c),var(--c)) no-repeat 0 72%/var(--p) 58%;transition:background-size .8s;border-radius:4px 8px 4px 8px;padding-inline:3px;margin-left:-3px}
+
+.pc{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.pied{position:sticky;bottom:0;z-index:5;padding-block:12px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--fond) 26%);margin-top:auto}
+.pied .b{width:100%}
+.deux{display:grid;grid-template-columns:1fr auto;gap:12px}.deux .b{padding-inline:16px}
+
+/* Dessin de l'accueil vide : la page de cahier devient des fiches */
+.scene{position:relative;height:300px;max-width:400px;width:100%;margin-inline:auto}
+.cahier{position:absolute;left:2%;top:14px;width:190px;height:258px;background:#fff linear-gradient(90deg,transparent 33px,#ff4f7b 33px 35px,transparent 35px);border-radius:4px;transform:rotate(-7deg);box-shadow:0 14px 26px -12px #18206b77;overflow:hidden;color:#18206b}
+.cahier::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 20px,#b9c4f3 20px 21px)}
+.cahier p{position:relative;font:400 9.5px/21px 'Playwrite FR Moderne',cursive;padding:6px 6px 0 42px;white-space:pre}
+.scene .bristol{position:absolute;padding:14px;color:var(--encre);font-size:13px;line-height:1.4;width:186px}
+.scene b{display:block;font-size:15px;font-weight:600;margin-bottom:5px}
+.scene .bristol:nth-of-type(2){right:0;top:22px;transform:rotate(5deg)}
+.scene .bristol:nth-of-type(3){right:9%;top:146px;transform:rotate(-3deg)}
+
+/* Ajout */
+.vues{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+.vues li{box-shadow:0 0 0 2px var(--trait);position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--trait)}
+.vues img{width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block}
+.vues button{position:absolute;right:4px;top:4px;width:44px;height:44px;display:grid;place-items:center}
+.vues button .ic{background:var(--e0);color:#fff;border-radius:50%;padding:5px;width:30px;height:30px}
+.plus{display:grid;place-items:center;align-content:center;gap:6px;aspect-ratio:3/4;border-radius:12px;box-shadow:inset 0 0 0 2px var(--encre);font-weight:500;font-size:15px;width:100%;cursor:pointer}
+.depot{display:grid;place-items:center;align-content:center;gap:14px;text-align:center;width:100%;min-height:270px;padding:26px;border-radius:26px;background:#ffe94d;color:var(--e0);font-weight:600;font-size:21px;cursor:pointer}
+.depot .ic{width:62px;height:62px;stroke-width:1.6}.depot small{font-weight:400;font-size:15px}
+.survol{outline:4px dashed var(--encre);outline-offset:-10px}
+label:has(input:focus-visible){outline:3px solid var(--encre);outline-offset:3px}
+textarea,input[type=text],input[type=password],input[type=date]{width:100%;border:0;border-radius:14px;padding:14px 16px;background:var(--papier);box-shadow:inset 0 0 0 2px var(--trait);resize:vertical;font-size:17px}
+::placeholder{color:var(--doux);opacity:1}
+textarea:focus,input[type=text]:focus,input[type=password]:focus,input[type=date]:focus{outline:0;box-shadow:inset 0 0 0 3px var(--encre)}
+.bloc{display:grid;gap:18px;padding-block:14px 26px}
+.lecture{position:relative;height:300px;max-width:340px;width:100%;margin:44px auto 10px}
+.lecture .bristol{position:absolute;inset:0;padding:22px;display:grid;align-content:center;font-size:24px;line-height:1.25;font-weight:600;animation:arrive .5s cubic-bezier(.2,.9,.3,1.15) both;transform:rotate(var(--r))}
+@keyframes arrive{from{opacity:0;transform:translateY(-70px) rotate(calc(var(--r) + 14deg))}}
+.lecture .page{background:#fff center/cover;overflow:hidden}
+.balai{position:absolute;left:0;right:0;height:34px;background:#ffe94dcc;mix-blend-mode:multiply;animation:balai 2.6s ease-in-out infinite alternate}
+@keyframes balai{from{top:4%}to{top:86%}}
+
+/* Cours */
+.titre{font-size:clamp(30px,7.5vw,46px);line-height:1.12;letter-spacing:-.03em;font-weight:700;padding:0!important;background:none!important;box-shadow:none!important;resize:none!important;border-radius:0!important;field-sizing:content;display:block}
+.fiches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px}
+.fiche{padding:22px 22px 14px;display:flex;flex-direction:column;gap:12px}
+.fiche h2 span{--c:light-dark(var(--f),color-mix(in srgb,var(--f) 45%,transparent));background:linear-gradient(var(--c),var(--c)) no-repeat 0 82%/100% 46%;padding-inline:3px;margin-left:-3px}
+.fiche li{padding-left:20px;position:relative}.fiche li+li{margin-top:10px}
+.fiche li::before{content:'';position:absolute;left:2px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--encre)}
+.fiche .bas{margin-top:auto;display:flex;gap:18px;font-size:15px}
+.cache mark{color:transparent;cursor:pointer;user-select:none}.cache mark.vu{color:var(--e0)}
+.inter{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:500}
+.inter i{width:52px;height:30px;border-radius:15px;box-shadow:inset 0 0 0 2px var(--encre);position:relative;flex:none}
+.inter i::after{content:'';position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:var(--encre);transition:left .15s}
+.inter[aria-pressed=true] i{background:#ffe94d}.inter[aria-pressed=true] i::after{left:27px;background:var(--e0)}
+.note{padding:16px 18px;border-radius:14px;background:var(--non);display:grid;gap:6px}
+.note li{padding-left:16px;position:relative}.note li::before{content:'';position:absolute;left:2px;top:.66em;width:6px;height:6px;border-radius:50%;background:currentColor}
+summary{font-size:19px;font-weight:600;min-height:52px;display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+details[open] summary .ic{transform:rotate(90deg)}
+.qr{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding-block:12px;border-top:1px solid var(--trait)}
+.ias{border:0;margin:0;padding:0}.ias legend{font-size:23px;font-weight:600;padding:0 0 6px}
+.choisie{display:flex;align-items:center;gap:14px;min-height:48px;cursor:pointer}.choisie input{width:24px;height:24px;margin:0;accent-color:var(--encre);flex:none}.choisie .sous,.ia summary .sous{display:block;font-size:15px;font-weight:400}
+.ia{border-top:1px solid var(--trait);padding-block:6px}.ia:first-of-type{margin-top:8px}.ia[open]{padding-bottom:20px}.ia>:not(summary){margin-top:8px}.ia form{display:grid;gap:12px}
+.prepa{max-width:560px;display:grid;gap:8px}.prepa label{font-weight:500}.modes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:8px}.prepa .b{padding-inline:6px;min-height:56px;font-size:16px;line-height:1.25}.prepa input{min-height:56px;-webkit-appearance:none;appearance:none}
+.lue{outline:4px solid var(--encre);outline-offset:3px}
+.expl{padding:18px 20px;white-space:pre-line}
+.fiche .lien{font-size:inherit}
+.serie{display:grid;gap:10px;margin-top:6px}.serie ol{display:flex;gap:6px}.serie li{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;font-size:15px;font-weight:500;box-shadow:inset 0 0 0 2px light-dark(#18206b40,#ffffff40)}.serie .fait{background:var(--encre);color:light-dark(#fff,#18206b);box-shadow:none}.serie li:last-child:not(.fait){box-shadow:inset 0 0 0 2px var(--encre)}
+.corps{display:grid;gap:22px}.corps h2{margin-bottom:8px}.enonce{white-space:pre-line}.puces li{padding-left:18px;position:relative}.puces li+li{margin-top:8px}.puces li::before{content:'';position:absolute;left:2px;top:.62em;width:7px;height:7px;border-radius:50%;background:currentColor}
+/* Contrôle blanc : une copie, avec sa marge et le stylo rouge du prof */
+.feuille{flex:1;display:flex;flex-direction:column;background:light-dark(#e9edfb,#0f1330)}.feuille .pied{background:linear-gradient(transparent,light-dark(#e9edfb,#0f1330) 26%)}
+.copie{--m:44px;margin-block:8px 26px;background:linear-gradient(90deg,transparent var(--m),#ff4f7b var(--m) calc(var(--m) + 2px),transparent calc(var(--m) + 2px)) var(--papier);border-radius:4px;box-shadow:0 14px 26px -14px #18206b77;padding:26px 20px 30px calc(var(--m) + 18px)}
+.copie h1{font-size:clamp(28px,7.5vw,42px)}.copie .haut{display:grid;gap:8px;padding-bottom:24px}
+.copie ol{counter-reset:q;display:grid;gap:30px}.copie ol li{counter-increment:q;position:relative}
+.copie ol li::before{content:counter(q);position:absolute;left:calc(-18px - var(--m));width:var(--m);text-align:center;font-weight:600;line-height:26px}
+.copie fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}.copie legend{padding:0 0 8px;font-weight:600;font-size:19px;line-height:26px}
+.copie .bon::before{content:'✓';color:light-dark(#0b7a3c,#8df0a8);font-size:22px}.copie .mal::before{content:'✗';color:var(--rouge);font-size:22px}
+.stylo,.note20{color:var(--rouge);font-family:'Playwrite FR Moderne',cursive;line-height:1.9}
+.note20{font-size:clamp(46px,13vw,68px);line-height:1.5;width:max-content;transform:rotate(-3deg)}.note20 small{font-size:.5em}
+.outils{display:flex;flex-wrap:wrap;gap:4px 24px}
+
+/* Quiz */
+.quiz{flex:1;display:flex;flex-direction:column;background:var(--sol);transition:background-color .25s}
+.quiz>.l{max-width:680px}.quiz>.bloc{margin-block:auto}
+.quiz.neutre{--sol:light-dark(var(--f),#0f1330)}.quiz.ok{--sol:var(--ok)}.quiz.non{--sol:var(--non)}
+.jauge{flex:1;height:14px;border-radius:7px;background:light-dark(#18206b22,#ffffff22);overflow:hidden}.jauge i{display:block;height:100%;border-radius:7px;background:var(--encre);transition:width .4s}
+.carte{padding:26px 24px;display:grid;gap:14px;align-content:center;min-height:clamp(190px,34vh,300px)}
+.carte .q{font-size:clamp(23px,6vw,30px);line-height:1.25;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+.carte .rep{font-size:clamp(20px,5vw,24px);line-height:1.35;font-weight:600}
+.verdict{font:400 clamp(34px,9vw,46px)/1.5 'Playwrite FR Moderne',cursive;animation:pop .35s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{from{transform:scale(.7) rotate(-6deg);opacity:0}}
+.choix{display:grid;gap:12px}
+.choix button{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;text-align:left;min-height:64px;padding:12px 18px;border-radius:16px;background:var(--papier);font-weight:500;font-size:18px;line-height:1.3;transition:transform .12s;overflow-wrap:anywhere}
+.choix kbd{font:600 15px Lexend;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px currentColor}
+.choix .bonne{background:var(--e0);color:#fff}.choix .autre{opacity:.5}.choix .prise{opacity:1;text-decoration:line-through;text-decoration-thickness:2px}
+.score{font-size:clamp(84px,26vw,150px);line-height:.9;font-weight:700;letter-spacing:-.06em}
+#mot{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;background:#18206b;color:#fff;border-radius:16px;padding:8px 8px 8px 20px;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 32px);box-shadow:0 0 0 2px #fff3}
+#mot{pointer-events:none}body:has(#b-faire) #mot{bottom:calc(150px + env(safe-area-inset-bottom))}#mot[hidden]{display:none}#mot span{padding-block:8px}#mot button{pointer-events:auto;min-height:44px;padding-inline:14px;border-radius:12px;background:#ffe94d;color:#18206b;font-weight:600}#mot span:last-child{padding-right:12px}
+@media(min-width:720px){.vide{flex:1;align-content:center;padding-bottom:40px}.vide .scene{transform:scale(1.3);margin-block:50px}.accueil{grid-template-columns:1.05fr 1fr;padding-top:24px}.bande{padding-bottom:56px}.pile{height:300px;max-width:370px}.actions .b{justify-self:start}.pied .b{max-width:420px;margin-inline:auto;display:flex}.deux{max-width:560px;margin-inline:auto}.deux .b{max-width:none;margin:0}}
+@media(min-width:720px) and (max-width:1139px){.vide h1{font-size:42px}.vide .scene{transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body><main id="app" aria-live="off"></main><div id="mot" role="status" hidden></div>
+<input class="vh" type="file" id="photos" accept="image/*" multiple tabindex="-1" aria-label="Photos de tes notes">
+<input class="vh" type="file" id="pdf" accept="application/pdf,.pdf" multiple tabindex="-1" aria-label="PDF de ton cours">
+<script type="module" src="app.js"></script>
+</body></html>
