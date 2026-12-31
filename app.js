@@ -106,8 +106,10 @@ async function connecter(id, cle) {
   if (vue() === 'reglages') rendre();
 }
 // Les IA à essayer, la préférée d'abord. Sur claude.ai il n'y a que Claude, avec le compte de l'élève.
-const choix = () => acces.choix ?? 'claude', nomIA = (id) => (IA.IAS[id].choix ? `${IA.IAS[id].choix[choix()]} (${IA.IAS[id].nom})` : IA.IAS[id].nom); // un compte Puter ouvre plusieurs IA
-const equipe = () => (surSite ? IA.ordre(acces).map((id) => ({ nom: nomIA(id), demander: (c, o) => IA.demander(id, acces.cles[id], c, { ...o, choix: choix() }) })) : ia ? [{ nom: 'Claude', demander: ia }] : []);
+const choix = (id) => (id === 'puter' ? (IA.IAS.puter.choix[acces.choix] ? acces.choix : 'claude') : id === 'openrouter' ? acces.libre?.id ?? IA.IAS.openrouter.secours : undefined); // un compte ouvre plusieurs IA
+const nomIA = (id, c = choix(id)) => { const x = IA.IAS[id]; return x.choix ? `${x.choix[c].nom} (${x.nom})` : c && c !== x.secours ? `${acces.libre.nom} (${x.nom})` : x.nom; };
+const equipe = () => (surSite ? IA.ordre(acces).flatMap((id) => [...new Set([choix(id), IA.IAS[id].secours])].map((c) => ({ nom: nomIA(id, c), demander: (d, o) => IA.demander(id, acces.cles[id], d, { ...o, choix: c }) }))) : ia ? [{ nom: 'Claude', demander: ia }] : []);
+let libres; // les IA gratuites d'OpenRouter, demandées à l'ouverture des paramètres
 const RATES = { credit: 'n’a plus de crédit ou a atteint sa limite', cle: 'refuse ton accès', refused: 'ne veut pas traiter ces notes', vide: 'n’a rien su en tirer' };
 
 /* ---------- L'IA lit les notes ---------- */
@@ -380,7 +382,7 @@ const barre = (droite = '', vers = 'accueil') => `<header class="l large"><butto
 const quand = (t) => { const j = Math.round((t - R.jour(Date.now())) / 86400000); return j <= 0 ? "aujourd'hui" : j === 1 ? 'demain' : j < 7 ? new Date(t).toLocaleDateString('fr-FR', { weekday: 'long' }) : `dans ${j} jours`; };
 
 // Sans IA rien ne se crée : l'accueil et la page d'ajout le disent d'entrée, avec le même bouton.
-const BRANCHER = '<button class="b" id="b-gratuit" data-f="compte" data-id="puter">Me connecter gratuitement</button>', POURQUOI = 'Une seule fois, avec ton compte Google, Microsoft ou Apple. Puter t’offre un petit crédit Claude chaque mois. 13 ans minimum, et avant 15 ans avec l’accord d’un parent.';
+const BRANCHER = '<button class="b" id="b-gratuit" data-f="compte" data-id="puter">Me connecter gratuitement</button>', POURQUOI = 'Une seule fois, avec ton compte Google, Microsoft ou Apple. Puter t’offre chaque mois un petit crédit pour Claude, ChatGPT, Gemini et d’autres IA. 13 ans minimum, et avant 15 ans avec l’accord d’un parent.';
 const VUES = {
   ''() {
     const qs = toutes(), dues = R.dues(qs, Date.now()), prem = dues.length && qs.find((q) => q.id === R.seance(qs, Date.now(), 1)[0]);
@@ -411,18 +413,19 @@ ${photos.length ? `<ul class="vues">${photos.map((p, i) => `<li><img src="${p.ur
       : file.length && !peut ? '' : `<button class="depot" id="depot" data-f="choisir">${icone(I.photo)}<span>Photographier mes notes</span><small>Ou glisse ici des photos ou un PDF</small></button>`}
 ${file.length && !peut ? '' : `<button class="lien" id="b-pdf" data-f="choisirPdf" style="justify-self:start">Ajouter un PDF</button>`}
 <label for="colle" class="sous">${photos.length ? 'Ajoute du texte si tu veux' : 'Ou écris juste un sujet, ou colle ton cours'}</label><textarea id="colle" rows="${photos.length ? 2 : 4}" placeholder="TCP/IP, adressage IP… ou tout un chapitre">${esc(colle)}</textarea></div>
-<div class="pied"><div class="l">${surSite && absente ? BRANCHER : `<button class="b" id="b-faire" data-f="generer" ${pret ? '' : 'disabled'}>${ouvre ? 'J’ouvre le PDF…' : 'Faire mes fiches'}</button>`}<p class="sous" style="font-size:14px;text-align:center;margin-top:10px">${file.length ? `${file[0].nom} lit tes pages avec ${surSite ? 'ton accès' : 'ton compte'}. ` : ''}Pigé ne les garde pas.</p></div></div>`;
+<div class="pied"><div class="l">${surSite && absente ? BRANCHER : `<button class="b" id="b-faire" data-f="generer" ${pret ? '' : 'disabled'}>${ouvre ? 'J’ouvre le PDF…' : 'Faire mes fiches'}</button>`}<p class="sous" style="font-size:14px;text-align:center;margin-top:10px">${file.length ? `${file[0].nom} lit tes pages avec ${surSite ? 'ton accès' : 'ton compte'}. ` : ''}Pigé ne les garde pas.${surSite && file.length ? ' <button data-f="reglages" style="text-decoration:underline;padding:6px">Changer d’IA</button>' : ''}</p></div></div>`;
   },
 
   reglages() {
     if (!surSite) return null;
-    const file = IA.ordre(acces), reste = Object.keys(IA.IAS).filter((id) => !acces.cles[id]);
+    const file = IA.ordre(acces), cles = Object.keys(IA.IAS).filter((id) => !acces.cles[id] && !IA.IAS[id].compte);
+    if (!libres) { libres = []; IA.gratuites().then((l) => { libres = l; if (vue() === 'reglages' && !saisit()) rendre(); }, () => { libres = null; }); }
     return `${barre('', photos.length || colle.trim() ? 'ajout' : 'accueil')}<div class="l bloc"><h1>Paramètres</h1>
-<p>${file.length > 1 ? 'Pigé demande à ton IA préférée. Quand elle n’a plus de crédit ou ne répond pas, la suivante prend le relais toute seule.' : file.length ? 'Ajoute une deuxième IA : elle prendra le relais toute seule quand la première n’aura plus de crédit.' : 'Choisis l’IA qui lit tes notes. Avec un compte, c’est gratuit et sans clé. Avec deux IA, la deuxième prend le relais toute seule.'}</p>
-${file.length ? `<fieldset class="ias"><legend>IA préférée</legend>${file.map((id, i) => `<div class="qr"><label class="choisie"><input type="radio" name="prefere" id="pref-${id}" value="${id}" ${i ? '' : 'checked'}><span><strong>${nomIA(id)}</strong><span class="sous">${i ? `Relais ${i}` : 'Lit tes notes en premier'}</span></span></label>${IA.IAS[id].compte ? `<button class="lien" data-f="debrancher" data-id="${id}" aria-label="Me déconnecter de ${IA.IAS[id].nom}">Me déconnecter</button>` : `<button class="rond" data-f="debrancher" data-id="${id}" aria-label="Retirer ${IA.IAS[id].nom}" style="margin:0">${icone(I.fermer)}</button>`}</div>${IA.IAS[id].choix ? `<label class="marque">Avec Puter, utiliser <select id="choix">${Object.entries(IA.IAS[id].choix).map(([k, nom]) => `<option value="${k}" ${k === choix() ? 'selected' : ''}>${nom}</option>`).join('')}</select></label>` : ''}`).join('')}</fieldset>` : ''}
-${[['Avec un compte, gratuit', reste.filter((id) => IA.IAS[id].compte)], ['Avec une clé', reste.filter((id) => !IA.IAS[id].compte)]].map(([titre, ids]) => (ids.length ? `<section><h2>${titre}</h2>${ids.map((id) => { const x = IA.IAS[id], c = saisie?.id === id ? saisie : null;
-      return `<details class="ia" ${c || (id === 'puter' && !file.length) ? 'open' : ''}><summary>${icone(I.fleche)}<span>${x.nom}<span class="sous">${x.prix}</span></span></summary><p class="sous">${x.infos}</p>${c?.panne ? `<p class="note" role="alert">${esc(c.panne)}</p>` : ''}${x.compte ? `${photos.length && id !== 'puter' ? '<p class="sous">Tu vas quitter la page : tes photos seront à reprendre.</p>' : ''}<button class="b" id="b-${id}" data-f="compte" data-id="${id}">Se connecter avec ${x.nom}</button>`
-        : `<a class="lien" href="${x.cles}" target="_blank" rel="noopener noreferrer">Créer ma clé ${x.nom}</a><form data-ia="${id}"><label class="vh" for="cle-${id}">Clé ${x.nom}</label><input type="password" id="cle-${id}" value="${esc(c?.cle ?? '')}" placeholder="Colle ta clé ici" autocomplete="off" required><button class="b" ${c?.attend ? 'disabled' : ''}>${c?.attend ? 'Je vérifie…' : 'Connecter'}</button></form>`}</details>`; }).join('')}</section>` : '')).join('')}
+<p>${file.length > 1 ? 'Pigé demande à ton IA préférée. Quand elle n’a plus de crédit ou ne répond pas, la suivante prend le relais toute seule.' : file.length ? 'Ajoute une deuxième IA : elle prendra le relais toute seule quand la première n’aura plus de crédit.' : 'Touche l’IA qui lira tes notes, puis connecte-toi. Tu pourras en changer quand tu veux.'}</p>
+${file.length ? `<fieldset class="ias"><legend>IA préférée</legend>${file.map((id, i) => `<div class="qr"><label class="choisie"><input type="radio" name="prefere" id="pref-${id}" value="${id}" ${i ? '' : 'checked'}><span><strong>${nomIA(id)}</strong><span class="sous">${i ? `Relais ${i}` : 'Lit tes notes en premier'}</span></span></label>${IA.IAS[id].compte ? `<button class="lien" data-f="debrancher" data-id="${id}" aria-label="Me déconnecter de ${IA.IAS[id].nom}">Me déconnecter</button>` : `<button class="rond" data-f="debrancher" data-id="${id}" aria-label="Retirer ${IA.IAS[id].nom}" style="margin:0">${icone(I.fermer)}</button>`}</div>`).join('')}</fieldset>` : ''}
+<section class="gratuites"><h2>IA gratuites</h2>${[['puter', Object.entries(IA.IAS.puter.choix).map(([c, x]) => ({ id: c, ...x }))], ['openrouter', [{ id: IA.IAS.openrouter.secours, nom: 'Automatique', note: 'Une IA libre' }, ...libres]]].map(([id, liste]) => `<h3>Avec ${IA.IAS[id].nom}</h3><p class="sous">${IA.IAS[id].infos}</p>${saisie?.id === id ? `<p class="note" role="alert">${esc(saisie.panne)}</p>` : ''}${id === 'openrouter' && photos.length && !acces.cles[id] ? '<p class="sous">Tu vas quitter la page : tes photos seront à reprendre.</p>' : ''}<div class="puces">${liste.map((x) => `<button class="puce" id="p-${esc(x.id)}" data-f="prendre" data-id="${id}" data-choix="${esc(x.id)}" aria-pressed="${!!acces.cles[id] && choix(id) === x.id}">${esc(x.nom)}<span>${esc(x.note)}</span></button>`).join('')}</div>`).join('')}</section>
+${cles.length ? `<section><h2>IA payantes, avec ta clé</h2>${cles.map((id) => { const x = IA.IAS[id], c = saisie?.id === id ? saisie : null;
+      return `<details class="ia" ${c ? 'open' : ''}><summary>${icone(I.fleche)}<span>${x.nom}<span class="sous">${x.prix}</span></span></summary><p class="sous">${x.infos}</p>${c?.panne ? `<p class="note" role="alert">${esc(c.panne)}</p>` : ''}<a class="lien" href="${x.cles}" target="_blank" rel="noopener noreferrer">Créer ma clé ${x.nom}</a><form data-ia="${id}"><label class="vh" for="cle-${id}">Clé ${x.nom}</label><input type="password" id="cle-${id}" value="${esc(c?.cle ?? '')}" placeholder="Colle ta clé ici" autocomplete="off" required><button class="b" ${c?.attend ? 'disabled' : ''}>${c?.attend ? 'Je vérifie…' : 'Connecter'}</button></form></details>`; }).join('')}</section>` : ''}
 <p class="sous">Tes accès restent dans ce navigateur et ne vont qu’à l’IA concernée. Ne les donne à personne. Sur un appareil partagé, déconnecte-toi ici et sur <a href="https://puter.com" target="_blank" rel="noopener noreferrer">puter.com</a>, sinon la personne suivante peut reprendre ton compte. Quand une IA prend le relais, tes notes vont chez elle.</p></div>`;
   },
 
@@ -552,6 +555,11 @@ const gestes = {
   retirer(i) { URL.revokeObjectURL(photos[i].url); photos.splice(i, 1); rendre(); },
   generer, stopper() { gen?.ctl.abort(); },
   reglages() { saisie = null; aller('reglages'); },
+  prendre(id, b) { // choisir une IA gratuite : tout de suite si le compte est là, sinon en se connectant
+    const c = b.dataset.choix; acces = { ...acces, ...(id === 'puter' ? { choix: c } : { libre: libres?.find((x) => x.id === c) }) }; noterAcces();
+    if (!acces.cles[id]) return gestes.compte(id);
+    acces = { ...acces, prefere: id }; noterAcces(); rendre(); annoncer(`${nomIA(id)} lira tes notes`);
+  },
   async compte(id) { // Puter ouvre une fenêtre : la page et les photos restent là. OpenRouter fait quitter la page.
     if (id !== 'puter') return IA.partir();
     try { brancher(id, await IA.entrer()); } catch (e) { if (e.code !== 'cancelled') annoncer(e.code === 'fenetre' ? 'Ton navigateur a bloqué la fenêtre de Puter. Autorise-la, puis réessaie.' : 'La connexion n’a pas abouti. Réessaie.'); }
@@ -620,7 +628,6 @@ async function recevoir(texte) {
 document.addEventListener('input', (e) => { if (e.target.form?.id === 'copie') { copie.saisies[e.target.name] = e.target.value; copies = [copie, ...copies.filter((x) => x.cours !== copie.cours)]; noterCopies(); } if (e.target.id === 'brouillon') { exo.texte = e.target.value; noterExo(); if ($('b-noter')) $('b-noter').disabled = !exo.texte.trim(); } if (e.target.id === 'colle') { if (R.CODE.test(e.target.value)) return recevoir(e.target.value); colle = e.target.value; ecrireLocal(CLE + '-colle', colle); if ($('b-faire')) $('b-faire').disabled = !(!ouvre && equipe().length && (photos.length || colle.trim())); } });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'photos' || e.target.id === 'pdf') { ajouter([...e.target.files]); e.target.value = ''; }
-  if (e.target.id === 'choix') { acces = { ...acces, choix: e.target.value }; noterAcces(); rendre(); }
   if (e.target.name === 'prefere') { acces = { ...acces, prefere: e.target.value }; noterAcces(); rendre(); }
   if (e.target.id === 'controle') { modifier(param(), () => ({ controle: e.target.value })); $('echeance').textContent = echeance(cours(param())); } // sans redessiner : le calendrier du téléphone est encore ouvert
   if (e.target.id === 'titre') { const t = e.target.value.replace(/\s+/g, ' ').trim(); if (t) modifier(param(), () => ({ titre: t })); e.target.value = cours(param()).titre; }

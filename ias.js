@@ -1,8 +1,14 @@
 // Les IA que Pigé appelle depuis son propre site, avec les accès de l'élève. Sur claude.ai la page n'a pas le droit d'appeler d'autres hôtes : ce fichier n'y sert pas.
 // L'ordre de la liste est l'ordre de relais. Toute adresse ajoutée ici doit l'être aussi dans la règle de sécurité d'index.html.
 export const IAS = {
-  puter: { nom: 'Puter', url: 'https://api.puter.com', compte: true, choix: { claude: 'Claude', 'openai-completion': 'ChatGPT', gemini: 'Gemini', mistral: 'Mistral' }, prix: 'Claude, ChatGPT, Gemini ou Mistral : un crédit gratuit chaque mois', infos: 'Connecte-toi avec ton compte Google, Microsoft ou Apple. Pas de clé à copier. 13 ans minimum, et avant 15 ans avec l’accord d’un parent. Tes notes passent par Puter, puis par l’IA choisie.' },
-  openrouter: { nom: 'OpenRouter', url: 'https://openrouter.ai/api/v1', modele: 'openrouter/free', compte: true, prix: 'Gratuit, 18 ans et plus', infos: 'Un compte qui donne accès à plusieurs IA gratuites. Qualité variable. Tes notes peuvent servir à les entraîner.' },
+  // « secours » : le choix sans crédit, essayé quand celui de l'élève ne répond pas.
+  puter: { nom: 'Puter', url: 'https://api.puter.com', compte: true, secours: 'gemma', infos: 'Connexion avec ton compte Google, Microsoft ou Apple. Toutes partagent un petit crédit gratuit chaque mois. Gemma n’en utilise pas : elle prend le relais quand il est fini. 13 ans minimum, et avant 15 ans avec l’accord d’un parent. Tes notes passent par Puter, puis par l’IA choisie.',
+    choix: { // « de » : le fournisseur chez Puter, si ce n'est pas la clé ; « debut » : le début du nom de ses IA
+      claude: { nom: 'Claude', note: 'Anthropic', debut: 'claude-' }, 'openai-completion': { nom: 'ChatGPT', note: 'OpenAI', debut: 'gpt-' }, gemini: { nom: 'Gemini', note: 'Google', debut: 'gemini-' }, mistral: { nom: 'Mistral', note: 'France', debut: 'mistral-' },
+      gemma: { nom: 'Gemma', note: 'Google, sans crédit', de: 'gemini', debut: 'gemma-' }, xai: { nom: 'Grok', note: 'xAI', debut: 'grok-' }, muse: { nom: 'Muse', note: 'Meta', de: 'openrouter', debut: 'openrouter:meta/muse-' },
+      alibaba: { nom: 'Qwen', note: 'Alibaba, Chine', debut: 'qwen' }, deepseek: { nom: 'DeepSeek', note: 'Chine', debut: 'deepseek-' }, zai: { nom: 'GLM', note: 'Z.ai, Chine', debut: 'glm-' }, minimax: { nom: 'MiniMax', note: 'Chine', debut: 'minimax-' },
+    } },
+  openrouter: { nom: 'OpenRouter', url: 'https://openrouter.ai/api/v1', compte: true, secours: 'openrouter/free', infos: 'Connexion avec un compte OpenRouter. Gratuit, avec une limite par jour. 18 ans et plus. Qualité variable. Tes notes peuvent servir à entraîner ces IA.' },
   claude: { nom: 'Claude', url: 'https://api.anthropic.com/v1', cles: 'https://platform.claude.com/settings/keys', prix: 'Payant à l’usage', infos: 'Compte pour adulte, différent de l’abonnement claude.ai.' },
   mistral: { nom: 'Mistral', url: 'https://api.mistral.ai/v1', modele: 'mistral-small-latest', cles: 'https://console.mistral.ai/api-keys', prix: 'Payant à l’usage', infos: 'La formule gratuite de Mistral ne marche plus dans les applis. Avant 18 ans, demande l’accord d’un parent.' },
   gemini: { nom: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modele: 'gemini-flash-latest', cles: 'https://aistudio.google.com/apikey', prix: '18 ans et plus', infos: 'Google interdit cet accès aux moins de 18 ans et demande une formule payante en Europe.' },
@@ -20,6 +26,7 @@ const enBase64 = (blob) => new Promise((ok, non) => { const l = new FileReader()
 // Claude : le plus récent des Opus auxquels la clé donne droit. La liste est gratuite et commence par les plus récents.
 const connus = {};
 async function modeleDe(id, cle, signal, choix) {
+  if (id === 'openrouter') return choix;
   if (IAS[id].modele) return IAS[id].modele;
   if (id === 'puter') return (connus[choix] ??= await petitModele(choix, signal));
   if (!connus[cle]) {
@@ -30,16 +37,22 @@ async function modeleDe(id, cle, signal, choix) {
 }
 // Puter : la plus récente des IA de cette marque qui lit les images et coûte peu, pour que le crédit gratuit dure le mois.
 const CHER = 2.5; // dollars par million de tokens écrits
-async function petitModele(marque, signal) {
-  const rep = await fetch(`${IAS.puter.url}/puterai/chat/models/details?provider=${marque}`, { signal }); if (!rep.ok) throw { code: codeDe(rep.status) };
+async function petitModele(choix, signal) {
+  const { debut, de = choix } = IAS.puter.choix[choix], rep = await fetch(`${IAS.puter.url}/puterai/chat/models/details?provider=${de}`, { signal }); if (!rep.ok) throw { code: codeDe(rep.status) };
   const prix = (m) => (m.costs?.[m.output_cost_key] / 100) * (1e6 / m.costs?.tokens);
-  const m = (await rep.json()).models?.filter((x) => x.provider === marque && x.modalities?.input?.includes('image') && x.modalities.output?.includes('text') && prix(x) <= CHER)
-    .sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? ''))[0];
-  if (!m) throw { code: 'panne' }; return m.id;
+  const m = (await rep.json()).models?.filter((x) => x.provider === de && x.id.startsWith(debut) && x.modalities?.input?.includes('image') && x.modalities.output?.includes('text') && prix(x) <= CHER)
+    .sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? '') || prix(a) - prix(b) || b.id.localeCompare(a.id))[0]; // à égalité, le plus gros numéro
+  if (!m) throw { code: 'panne' }; return m;
+}
+// OpenRouter : les IA gratuites du moment qui lisent les images. La liste est publique et change souvent.
+export async function gratuites() {
+  const rep = await fetch(`${IAS.openrouter.url}/models`); if (!rep.ok) throw { code: codeDe(rep.status) };
+  return (await rep.json()).data.filter((m) => m.id.endsWith(':free') && m.architecture?.input_modalities?.includes('image') && String(m.architecture.output_modalities) === 'text')
+    .map((m) => { const [note, nom] = m.name.replace(/\s*\(free\)/, '').split(': '); return { id: m.id, nom: nom ?? note, note: nom ? note : '' }; });
 }
 function corps(id, modele, consigne, images) {
   const messages = (f) => [{ role: 'user', content: [...images.map(f), { type: 'text', text: consigne }] }];
-  if (id !== 'claude') return { model: modele, stream: true, ...(id === 'puter' && { max_tokens: 16000 }), messages: messages((url) => ({ type: 'image_url', image_url: { url } })) };
+  if (id !== 'claude') return { model: modele.id ?? modele, stream: true, ...(id === 'puter' && { max_tokens: Math.min(16000, modele.max_tokens || 16000) }), messages: messages((url) => ({ type: 'image_url', image_url: { url } })) };
   return { model: modele, max_tokens: 32000, stream: true, output_config: { effort: 'medium' }, fallbacks: 'default', messages: messages((url) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: url.split(',')[1] } })) };
 }
 

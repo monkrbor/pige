@@ -59,8 +59,8 @@ Le cours d'exemple, le quiz et les cours reçus d'un ami marchent sans IA. Pour 
 
 | IA | Connexion | Prix | À savoir |
 |---|---|---|---|
-| Claude, ChatGPT, Gemini ou Mistral, avec [Puter](https://puter.com/) | Compte Google, Microsoft ou Apple | Crédit gratuit chaque mois | 13 ans minimum, et avant 15 ans avec l'accord d'un parent. Tes notes passent par Puter, puis par l'IA choisie. |
-| Plusieurs IA gratuites, avec [OpenRouter](https://openrouter.ai/) | Compte OpenRouter | Gratuit, avec une limite par jour | 18 ans et plus. Qualité variable. Tes notes peuvent servir à entraîner ces IA. |
+| Claude, ChatGPT, Gemini, Mistral, Gemma, Grok, Muse, Qwen, DeepSeek, GLM ou MiniMax, avec [Puter](https://puter.com/) | Compte Google, Microsoft ou Apple | Crédit gratuit chaque mois, commun à toutes. Gemma n'en utilise pas et prend le relais quand il est fini. | 13 ans minimum, et avant 15 ans avec l'accord d'un parent. Tes notes passent par Puter, puis par l'IA choisie. |
+| Les IA gratuites du moment (Nemotron, Gemma, Particle…), avec [OpenRouter](https://openrouter.ai/) | Compte OpenRouter | Gratuit, avec une limite par jour | 18 ans et plus. Qualité variable. Tes notes peuvent servir à entraîner ces IA. |
 | [Claude](https://platform.claude.com/settings/keys) | Clé | Payant à l'usage | Compte pour adulte, différent de l'abonnement claude.ai. |
 | [Mistral](https://console.mistral.ai/api-keys) | Clé | Payant à l'usage | Avant 18 ans, demande l'accord d'un parent. |
 | [Gemini](https://aistudio.google.com/apikey) | Clé | Payant en Europe | 18 ans et plus. |
