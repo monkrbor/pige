@@ -55,19 +55,20 @@ Sur iPhone, installe l'app avant de créer tes cours : l'app installée ne voit 
 
 ## Brancher une IA
 
-Le cours d'exemple, le quiz et les cours reçus d'un ami marchent sans IA. Pour créer tes cours, ouvre **Paramètres** et branche une IA :
+Le cours d'exemple, le quiz et les cours reçus d'un ami marchent sans IA. Pour créer tes cours, touche **Me connecter** et choisis ton compte Google, Microsoft ou Apple. C'est gratuit et il n'y a pas de clé à copier : [Puter](https://puter.com/) crée ton compte et t'offre chaque mois un petit crédit, à dépenser avec l'IA de ton choix.
 
-| IA | Prix | À savoir |
-|---|---|---|
-| [Mistral](https://console.mistral.ai/api-keys) | Gratuit, avec une limite | Avant 18 ans, demande l'accord d'un parent. En gratuit, tes notes peuvent servir à entraîner l'IA. |
-| [OpenRouter](https://openrouter.ai/) | Gratuit | 18 ans et plus. Connexion par compte, sans clé à copier. Qualité variable. |
-| [Gemini](https://aistudio.google.com/apikey) | Payant en Europe | 18 ans et plus. |
-| [Claude](https://platform.claude.com/settings/keys) | Payant à l'usage | Compte pour adulte, différent de l'abonnement claude.ai. |
+| IA | Connexion | Prix | À savoir |
+|---|---|---|---|
+| Claude, ChatGPT, Gemini ou Mistral, avec [Puter](https://puter.com/) | Compte Google, Microsoft ou Apple | Crédit gratuit chaque mois | 13 ans minimum, et avant 15 ans avec l'accord d'un parent. Tes notes passent par Puter, puis par l'IA choisie. |
+| Plusieurs IA gratuites, avec [OpenRouter](https://openrouter.ai/) | Compte OpenRouter | Gratuit, avec une limite par jour | 18 ans et plus. Qualité variable. Tes notes peuvent servir à entraîner ces IA. |
+| [Claude](https://platform.claude.com/settings/keys) | Clé | Payant à l'usage | Compte pour adulte, différent de l'abonnement claude.ai. |
+| [Mistral](https://console.mistral.ai/api-keys) | Clé | Payant à l'usage | Avant 18 ans, demande l'accord d'un parent. |
+| [Gemini](https://aistudio.google.com/apikey) | Clé | Payant en Europe | 18 ans et plus. |
 
 Branches-en deux : si la préférée n'a plus de crédit ou ne répond pas, l'autre prend le relais toute seule.
 
 > [!IMPORTANT]
-> Ta clé est un mot de passe. Colle-la seulement dans les Paramètres de l'app, sur ton appareil. Ne la mets jamais dans un message, une capture d'écran ou ce dépôt.
+> Si tu utilises une clé, c'est un mot de passe. Colle-la seulement dans les Paramètres de l'app, sur ton appareil. Ne la mets jamais dans un message, une capture d'écran ou ce dépôt.
 
 ## Problèmes fréquents
 
@@ -79,8 +80,8 @@ Branches-en deux : si la préférée n'a plus de crédit ou ne répond pas, l'au
 
 ## Vie privée
 
-- Pas de serveur, pas de compte, pas de mesure d'audience. Les cours et les clés restent dans ton navigateur.
-- Tes notes partent seulement chez l'IA que tu as branchée, quand tu lui demandes quelque chose. Évite d'y mettre des informations personnelles.
+- Pas de serveur, pas de compte, pas de mesure d'audience. Les cours et les accès aux IA restent dans ton navigateur.
+- Tes notes partent seulement chez l'IA que tu as branchée (en passant par Puter ou OpenRouter si tu les utilises), quand tu lui demandes quelque chose. Évite d'y mettre des informations personnelles.
 - Les polices viennent de Google Fonts.
 
 ## Pour les développeurs
@@ -91,7 +92,7 @@ JavaScript vanilla, sans construction ni serveur. Le site est servi par GitHub P
 |---|---|
 | `revision.js` | Logique pure : lecture des réponses des IA, niveaux et délais, séances, notes, série, partage. |
 | `app.js` | L'écran, les demandes aux IA et le relais entre elles. |
-| `ias.js` | Les quatre IA : adresses, clés, réponses au fil de l'eau, connexion par compte. |
+| `ias.js` | Les IA : adresses, clés, réponses au fil de l'eau, connexion par compte. |
 | `lire-pdf.js`, `pdf/` | Lecture des PDF avec [PDF.js](https://mozilla.github.io/pdf.js/) (licences dans `pdf/LICENCES.txt`). |
 | `exemple.js` | Le cours d'exemple. |
 | `manifest.webmanifest`, `sw.js`, `icone.png` | Ce qui rend l'app installable et la fait s'ouvrir hors ligne. |

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Pigé</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://api.anthropic.com https://api.mistral.ai https://generativelanguage.googleapis.com https://openrouter.ai; manifest-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; worker-src 'self'; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://api.puter.com https://api.anthropic.com https://api.mistral.ai https://generativelanguage.googleapis.com https://openrouter.ai; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png"><meta name="theme-color" content="#ffe94d">
 <meta name="description" content="Application de révision en français. On prend ses notes de cours en photo ou on glisse un PDF, une IA (Claude ou une autre) en tire des fiches bristol surlignées, puis un quiz pose des questions et revient plus souvent sur celles qui sont ratées. Date du contrôle, contrôle blanc noté sur 20, exercices corrigés, rédactions notées, lecture à voix haute. Couleurs de surligneur fluo sur papier blanc, encre bleue. Aussi : flashcards, fiches de révision, cartes mémo, répétition espacée.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -116,6 +116,7 @@ details[open] summary .ic{transform:rotate(90deg)}
 .qr{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding-block:12px;border-top:1px solid var(--trait)}
 .ias{border:0;margin:0;padding:0}.ias legend{font-size:23px;font-weight:600;padding:0 0 6px}
 .choisie{display:flex;align-items:center;gap:14px;min-height:48px;cursor:pointer}.choisie input{width:24px;height:24px;margin:0;accent-color:var(--encre);flex:none}.choisie .sous,.ia summary .sous{display:block;font-size:15px;font-weight:400}
+.marque{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:15px;padding-left:38px}.marque select{min-height:48px;padding:0 12px;font:inherit;font-size:16px;color:inherit;background:transparent;border:1px solid var(--trait);border-radius:10px}.marque option{color:#000;background:#fff}
 .ia{border-top:1px solid var(--trait);padding-block:6px}.ia:first-of-type{margin-top:8px}.ia[open]{padding-bottom:20px}.ia>:not(summary){margin-top:8px}.ia form{display:grid;gap:12px}
 .prepa{max-width:560px;display:grid;gap:8px}.prepa label{font-weight:500}.modes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:8px}.prepa .b{padding-inline:6px;min-height:56px;font-size:16px;line-height:1.25}.prepa input{min-height:56px;-webkit-appearance:none;appearance:none}
 .lue{outline:4px solid var(--encre);outline-offset:3px}

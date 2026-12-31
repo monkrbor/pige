@@ -84,7 +84,7 @@ const pas = {
     const r = await page({ rep: '{"doute":"Ce n’est pas un cours, c’est un chat."}' }); await r.click('#b-photo'); await r.setInputFiles('#photos', photo()); await r.locator('.vues img').waitFor(); await r.click('#b-faire');
     assert.match(await lire(r, '[role=alert]'), /un chat/); assert.equal(await r.locator('.vues img').count(), 1);
     const t = await page({ lent: 400 }); await t.click('#b-photo'); await t.fill('#colle', 'x'); await t.click('#b-faire'); await t.click('#b-stop'); await t.locator('#colle').waitFor(); assert.equal(await t.inputValue('#colle'), 'x');
-    const u = await page({ sans: true }); await u.click('#b-photo'); assert.match(await lire(u, '[role=alert]'), /Connecte une IA/); assert.ok(await u.locator('#b-faire').isDisabled());
+    const u = await page({ sans: true }); await u.click('#b-photo'); assert.match(await lire(u, '[role=alert]'), /Il faut une IA/); assert.ok(await u.locator('#b-faire').isDisabled());
   },
   async 'site : clés, IA préférée, relais automatique'() {
     const recus = [], etat = { claude: 402, mistral: 200, coupe: false };
@@ -102,11 +102,12 @@ const pas = {
         return r.fulfill(etat.mistral === 200 ? { status: 200, headers: { ...LIBRE, 'content-type': 'text/event-stream' }, body: fluxCompatible(EXEMPLE) } : { status: etat.mistral, headers: LIBRE, body: '{}' }); });
     } });
     const lireCours = async () => { await p.evaluate(() => { location.hash = 'ajout'; }); await p.setInputFiles('#photos', photo()); await p.locator('.vues img').waitFor(); await p.click('#b-faire'); };
-    await vue(p, '50-site-vide'); await p.click('#b-photo'); await p.click('#b-acces'); await p.locator('.ia').first().waitFor(); await vue(p, '51-parametres'); assert.equal(await p.locator('.ia').count(), 4);
-    await p.locator('.ia summary').first().click(); await vue(p, '52-cle'); await p.fill('#cle-claude', 'sk-ant-fausse'); await p.press('#cle-claude', 'Enter');
+    const deplier = (id) => p.locator(`.ia:has(#cle-${id}) summary`).click();
+    await vue(p, '50-site-vide'); await p.click('#b-photo'); await p.click('#b-acces'); await p.locator('.ia').first().waitFor(); await vue(p, '51-parametres'); assert.equal(await p.locator('.ia').count(), 5); assert.equal(await p.locator('.ia[open]').count(), 1);
+    await deplier('claude'); await vue(p, '52-cle'); await p.fill('#cle-claude', 'sk-ant-fausse'); await p.press('#cle-claude', 'Enter');
     assert.match(await lire(p, '[role=alert]'), /Claude refuse cette clé/); assert.equal(await p.inputValue('#cle-claude'), 'sk-ant-fausse'); assert.equal(await p.evaluate(() => localStorage.getItem('pige-ia')), null);
-    await p.fill('#cle-claude', ' sk-ant-bonne '); await p.click('.ia form button'); await p.locator('#pref-claude').waitFor(); assert.ok(await p.locator('#pref-claude').isChecked()); assert.equal(await p.locator('.ia').count(), 3);
-    await p.locator('.ia summary').first().click(); await p.fill('#cle-mistral', 'cle-mistral-1'); await p.click('.ia[open] form button'); await p.locator('#pref-mistral').waitFor(); await vue(p, '53-deux-ia');
+    await p.fill('#cle-claude', ' sk-ant-bonne '); await p.click('.ia[open] form button'); await p.locator('#pref-claude').waitFor(); assert.ok(await p.locator('#pref-claude').isChecked()); assert.equal(await p.locator('.ia').count(), 4);
+    await deplier('mistral'); await p.fill('#cle-mistral', 'cle-mistral-1'); await p.click('.ia[open] form button'); await p.locator('#pref-mistral').waitFor(); await vue(p, '53-deux-ia');
     await p.reload(); await p.locator('#pref-mistral').waitFor(); assert.equal(await p.locator('.choisie').count(), 2, 'les accès survivent au rechargement');
 
     await lireCours(); await p.locator('.fiche').first().waitFor(); assert.equal(await p.locator('.fiche').count(), 4); assert.equal(await p.locator('.note').count(), 0); // Claude sans crédit, Mistral finit
@@ -132,10 +133,30 @@ const pas = {
       await p.route('https://openrouter.ai/auth?**', (r) => { depart = new URL(r.request().url()); return r.fulfill({ status: 302, headers: { location: `${depart.searchParams.get('callback_url')}?code=abc` } }); });
       await p.route('https://openrouter.ai/api/v1/auth/keys', (r) => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: LIBRE }); echange = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: LIBRE, body: '{"key":"sk-or-1"}' }); });
     } });
-    await p.click('#b-reglages'); await p.locator('.ia summary').last().click(); await p.click('#b-compte'); await p.locator('#pref-openrouter').waitFor(); await vue(p, '56-compte');
+    await p.click('#b-reglages'); await p.locator('.ia:has(#b-openrouter) summary').click(); await p.click('#b-openrouter'); await p.locator('#pref-openrouter').waitFor(); await vue(p, '56-compte');
     assert.equal(depart.searchParams.get('code_challenge'), createHash('sha256').update(echange.code_verifier).digest('base64url')); assert.equal(echange.code, 'abc'); assert.equal(new URL(p.url()).search, '');
     await p.goto(p.url().replace('#reglages', '?code=pirate')); await p.waitForSelector('h1'); assert.match(await p.evaluate(() => localStorage.getItem('pige-ia')), /sk-or-1/); // un code sans départ d'ici est ignoré
-    const q = await page({ sans: true }, [340, 640], true); await q.click('#b-reglages'); await q.locator('.ia summary').first().click(); await vue(q, '57-parametres-nuit');
+    const q = await page({ sans: true }, [340, 640], true); await q.click('#b-reglages'); await q.locator('.ia summary').last().click(); await vue(q, '57-parametres-nuit');
+  },
+  async 'site : compte Puter, plusieurs IA sans clé'() {
+    const recus = [], etat = { code: 200, fermer: false }; let venu;
+    const modele = (id, date, prix, entree = ['text', 'image'], provider = 'claude') => ({ id, provider, release_date: date, modalities: { input: entree, output: ['text'] }, output_cost_key: 's', costs: { tokens: 1e6, s: prix } });
+    const p = await page({ sans: true, route: async (p) => {
+      await p.context().route('https://puter.com/action/sign-in?**', (r) => { venu = r.request().headers().referer; return r.fulfill({ contentType: 'text/html', body: etat.fermer ? '<script>close()</script>' : `<script>const n = new URLSearchParams(location.search).get('msg_id'), dire = (token, msg_id) => opener.postMessage({ msg: 'puter.token', success: true, token, msg_id }, '*'); dire('pirate', 'autre'); setTimeout(() => { dire('jeton-1', n); close(); }, 100)</script>` }); });
+      await p.route('https://api.puter.com/**', (r) => { const q = r.request(), u = new URL(q.url());
+        if (u.pathname.endsWith('/details')) return r.fulfill({ status: 200, headers: LIBRE, body: JSON.stringify({ models: u.searchParams.get('provider') === 'claude' ? [modele('petit-ancien', '2025-01-01', 50), modele('cher', '2026-12-01', 2000), modele('petit', '2026-10-01', 50), modele('sans-image', '2026-11-01', 5, ['text'])] : [modele('gpt-petit', '2026-09-01', 50, undefined, 'openai-completion')] }) });
+        recus.push(q.postDataJSON()); if (etat.code !== 200) return r.fulfill({ status: etat.code, headers: LIBRE, body: '{"code":"insufficient_funds"}' });
+        return r.fulfill({ status: 200, headers: { ...LIBRE, 'content-type': 'application/x-ndjson' }, body: [...parts(EXEMPLE).map((text) => ({ type: 'text', text })), { type: 'usage', finish_reason: 'stop' }].map((o) => JSON.stringify(o)).join('\n') }); }); // sans retour à la ligne final
+    } });
+    await p.click('#b-photo'); await vue(p, '58-sans-ia'); await p.setInputFiles('#photos', photo()); await p.locator('.vues img').waitFor();
+    etat.fermer = true; await p.click('#b-gratuit'); await p.waitForTimeout(1500); assert.equal(await p.evaluate(() => localStorage.getItem('pige-ia')), null); assert.ok(await p.locator('#b-gratuit').isVisible(), 'fenêtre fermée : rien ne change');
+    etat.fermer = false; await p.click('#b-gratuit'); await p.locator('#b-gratuit').waitFor({ state: 'detached' }); assert.equal(await p.locator('.vues img').count(), 1, 'les photos restent'); assert.equal(venu, new URL('/', p.url()).href, 'Puter doit voir le nom du site, et rien de plus');
+    assert.match(await p.evaluate(() => localStorage.getItem('pige-ia')), /jeton-1/); await vue(p, '59-connecte'); assert.match(await lire(p, '.pied'), /Claude \(Puter\)/);
+    await p.click('#b-faire'); await p.locator('.fiche').first().waitFor(); assert.equal(await p.locator('.fiche').count(), 4); assert.equal(await p.locator('.note').count(), 0);
+    assert.equal(recus[0].auth_token, 'jeton-1'); assert.equal(recus[0].args.model, 'petit', 'la plus récente qui lit les images et coûte peu'); assert.equal(recus[0].args.messages[0].content.length, 3); assert.match(recus[0].args.messages[0].content[0].image_url.url, /^data:image\/jpeg/);
+    await p.evaluate(() => { location.hash = 'reglages'; }); await p.locator('#choix').selectOption('openai-completion'); assert.match(await lire(p, '.choisie'), /ChatGPT \(Puter\)/); await vue(p, '60-reglages-puter');
+    await p.reload(); assert.equal(await p.locator('#choix').inputValue(), 'openai-completion'); etat.code = 402;
+    await p.evaluate(() => { location.hash = 'ajout'; }); await p.fill('#colle', 'TCP/IP'); await p.click('#b-faire'); await p.locator('[role=alert]').waitFor(); assert.match(await lire(p, '[role=alert]'), /ChatGPT \(Puter\) n’a plus de crédit/); assert.equal(recus.at(-1).args.model, 'gpt-petit'); assert.ok(await p.locator('#b-acces').isVisible());
   },
   async 'PDF glissé ou choisi : pages en images, texte si trop long'() {
     const b = await nav.newPage(), ecran = `data:image/jpeg;base64,${fs.readFileSync(dir + 'tests/notes.jpg', 'base64')}`;

@@ -1,10 +1,11 @@
 // Les IA que Pigé appelle depuis son propre site, avec les accès de l'élève. Sur claude.ai la page n'a pas le droit d'appeler d'autres hôtes : ce fichier n'y sert pas.
-// L'ordre de la liste est l'ordre de relais. Toute adresse ajoutée ici doit l'être aussi dans _headers.
+// L'ordre de la liste est l'ordre de relais. Toute adresse ajoutée ici doit l'être aussi dans la règle de sécurité d'index.html.
 export const IAS = {
-  claude: { nom: 'Claude', url: 'https://api.anthropic.com/v1', cles: 'https://platform.claude.com/settings/keys', prix: 'Payant à l’usage', infos: 'Compte pour adulte, différent de l’abonnement claude.ai.' },
-  mistral: { nom: 'Mistral', url: 'https://api.mistral.ai/v1', modele: 'mistral-small-latest', cles: 'https://console.mistral.ai/api-keys', prix: 'Gratuit, avec une limite', infos: 'Avant 18 ans, demande l’accord d’un parent. En gratuit, tes notes peuvent servir à entraîner l’IA.' },
-  gemini: { nom: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modele: 'gemini-flash-latest', cles: 'https://aistudio.google.com/apikey', prix: '18 ans et plus', infos: 'Google interdit cet accès aux moins de 18 ans et demande une formule payante en Europe.' },
+  puter: { nom: 'Puter', url: 'https://api.puter.com', compte: true, choix: { claude: 'Claude', 'openai-completion': 'ChatGPT', gemini: 'Gemini', mistral: 'Mistral' }, prix: 'Claude, ChatGPT, Gemini ou Mistral : un crédit gratuit chaque mois', infos: 'Connecte-toi avec ton compte Google, Microsoft ou Apple. Pas de clé à copier. 13 ans minimum, et avant 15 ans avec l’accord d’un parent. Tes notes passent par Puter, puis par l’IA choisie.' },
   openrouter: { nom: 'OpenRouter', url: 'https://openrouter.ai/api/v1', modele: 'openrouter/free', compte: true, prix: 'Gratuit, 18 ans et plus', infos: 'Un compte qui donne accès à plusieurs IA gratuites. Qualité variable. Tes notes peuvent servir à les entraîner.' },
+  claude: { nom: 'Claude', url: 'https://api.anthropic.com/v1', cles: 'https://platform.claude.com/settings/keys', prix: 'Payant à l’usage', infos: 'Compte pour adulte, différent de l’abonnement claude.ai.' },
+  mistral: { nom: 'Mistral', url: 'https://api.mistral.ai/v1', modele: 'mistral-small-latest', cles: 'https://console.mistral.ai/api-keys', prix: 'Payant à l’usage', infos: 'La formule gratuite de Mistral ne marche plus dans les applis. Avant 18 ans, demande l’accord d’un parent.' },
+  gemini: { nom: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', modele: 'gemini-flash-latest', cles: 'https://aistudio.google.com/apikey', prix: '18 ans et plus', infos: 'Google interdit cet accès aux moins de 18 ans et demande une formule payante en Europe.' },
 };
 const SILENCE = 120000; // une IA muette aussi longtemps laisse la place à la suivante
 
@@ -18,41 +19,53 @@ const enBase64 = (blob) => new Promise((ok, non) => { const l = new FileReader()
 
 // Claude : le plus récent des Opus auxquels la clé donne droit. La liste est gratuite et commence par les plus récents.
 const connus = {};
-async function modeleDe(id, cle, signal) {
+async function modeleDe(id, cle, signal, choix) {
   if (IAS[id].modele) return IAS[id].modele;
+  if (id === 'puter') return (connus[choix] ??= await petitModele(choix, signal));
   if (!connus[cle]) {
     const rep = await fetch(`${IAS[id].url}/models?limit=100`, { headers: entetes(id, cle), signal }); if (!rep.ok) throw { code: codeDe(rep.status) };
     const m = (await rep.json()).data?.find((x) => x.id.startsWith('claude-opus-')); if (!m) throw { code: 'panne' }; connus[cle] = m.id;
   }
   return connus[cle];
 }
+// Puter : la plus récente des IA de cette marque qui lit les images et coûte peu, pour que le crédit gratuit dure le mois.
+const CHER = 2.5; // dollars par million de tokens écrits
+async function petitModele(marque, signal) {
+  const rep = await fetch(`${IAS.puter.url}/puterai/chat/models/details?provider=${marque}`, { signal }); if (!rep.ok) throw { code: codeDe(rep.status) };
+  const prix = (m) => (m.costs?.[m.output_cost_key] / 100) * (1e6 / m.costs?.tokens);
+  const m = (await rep.json()).models?.filter((x) => x.provider === marque && x.modalities?.input?.includes('image') && x.modalities.output?.includes('text') && prix(x) <= CHER)
+    .sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? ''))[0];
+  if (!m) throw { code: 'panne' }; return m.id;
+}
 function corps(id, modele, consigne, images) {
   const messages = (f) => [{ role: 'user', content: [...images.map(f), { type: 'text', text: consigne }] }];
-  if (id !== 'claude') return { model: modele, stream: true, messages: messages((url) => ({ type: 'image_url', image_url: { url } })) };
+  if (id !== 'claude') return { model: modele, stream: true, ...(id === 'puter' && { max_tokens: 16000 }), messages: messages((url) => ({ type: 'image_url', image_url: { url } })) };
   return { model: modele, max_tokens: 32000, stream: true, output_config: { effort: 'medium' }, fallbacks: 'default', messages: messages((url) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: url.split(',')[1] } })) };
 }
 
 // Même contrat que sample() de claude.ai : { text, truncated }, ou une erreur { code, text } avec ce qui a déjà été reçu.
-export async function demander(id, cle, consigne, { images = [], signal, onText }) {
+export async function demander(id, cle, consigne, { images = [], signal, onText, choix }) {
   const arret = new AbortController(), arreter = () => arret.abort(); let veille, text = '', fin = '';
   const veiller = () => { clearTimeout(veille); veille = setTimeout(arreter, SILENCE); };
   signal.addEventListener('abort', arreter);
   try {
     veiller();
-    const donnees = JSON.stringify(corps(id, await modeleDe(id, cle, arret.signal), consigne, await Promise.all(images.map(enBase64))));
+    const args = corps(id, await modeleDe(id, cle, arret.signal, choix), consigne, await Promise.all(images.map(enBase64)));
     if (signal.aborted) throw 0;
-    const rep = await fetch(`${IAS[id].url}/${id === 'claude' ? 'messages' : 'chat/completions'}`, { method: 'POST', signal: arret.signal, body: donnees, headers: { ...entetes(id, cle), 'content-type': 'application/json', ...(id === 'claude' && { 'anthropic-beta': 'server-side-fallback-2026-07-01' }) } });
+    const rep = id === 'puter'
+      ? await fetch(`${IAS.puter.url}/drivers/call`, { method: 'POST', signal: arret.signal, headers: { 'content-type': 'text/plain;actually=json' }, body: JSON.stringify({ interface: 'puter-chat-completion', driver: 'ai-chat', method: 'complete', args, auth_token: cle }) })
+      : await fetch(`${IAS[id].url}/${id === 'claude' ? 'messages' : 'chat/completions'}`, { method: 'POST', signal: arret.signal, body: JSON.stringify(args), headers: { ...entetes(id, cle), 'content-type': 'application/json', ...(id === 'claude' && { 'anthropic-beta': 'server-side-fallback-2026-07-01' }) } });
     if (!rep.ok) throw { code: codeDe(rep.status) };
     const flux = rep.body.pipeThrough(new TextDecoderStream()).getReader(); let tampon = '';
-    for (let m; !(m = await flux.read()).done;) {
-      veiller(); const lignes = (tampon + m.value).split('\n'); tampon = lignes.pop();
+    for (let m; !m?.done;) { // la dernière ligne peut arriver sans retour à la ligne
+      m = await flux.read(); veiller(); const lignes = (tampon + (m.value ?? '\n')).split('\n'); tampon = lignes.pop();
       for (const l of lignes) {
-        if (!l.startsWith('data:') || l.includes('[DONE]')) continue;
-        const o = JSON.parse(l.slice(5)), c = o.choices?.[0], t = o.delta?.type === 'text_delta' ? o.delta.text : c?.delta?.content;
-        if (o.error) throw { code: codeDe(o.error.code) };
+        const brut = id === 'puter' ? l.trim() : l.startsWith('data:') ? l.slice(5).trim() : ''; if (!brut || brut === '[DONE]') continue; // Puter : un objet par ligne
+        const o = JSON.parse(brut), c = o.choices?.[0], t = o.type === 'text' ? o.text : o.delta?.type === 'text_delta' ? o.delta.text : c?.delta?.content;
+        if (o.error || o.type === 'error') throw { code: o.error?.code === 'insufficient_funds' ? 'credit' : codeDe(o.status ?? o.error?.status ?? o.error?.code) };
         const ajout = Array.isArray(t) ? t.map((x) => (x.type === 'text' ? x.text : '')).join('') : t;
         if (ajout) onText({ text: (text += ajout) });
-        fin = o.delta?.stop_reason ?? c?.finish_reason ?? fin;
+        fin = o.delta?.stop_reason ?? c?.finish_reason ?? (o.type === 'usage' ? o.finish_reason ?? 'stop' : fin);
       }
     }
     if (fin === 'refusal' || fin === 'content_filter') { text = ''; throw { code: 'refused' }; }
@@ -67,6 +80,18 @@ export async function verifier(id, cle) {
   if (!/^[\x21-\x7e]{8,}$/.test(cle)) throw { code: 'cle' };
   const rep = await fetch(`${IAS[id].url}/models`, { headers: entetes(id, cle) }).catch(() => { throw { code: 'panne' }; });
   if (!rep.ok && rep.status !== 402 && rep.status !== 429) throw { code: rep.status < 500 ? 'cle' : 'panne' };
+}
+
+/* Connexion par compte (Puter) : une fenêtre s'ouvre, et rend un jeton limité à Pigé. À appeler depuis un clic, sinon le navigateur la bloque. */
+export function entrer() {
+  const lui = 'https://puter.com', numero = crypto.randomUUID(), f = open(`${lui}/action/sign-in?${new URLSearchParams({ embedded_in_popup: true, msg_id: numero })}`, 'puter', 'width=600,height=700');
+  return new Promise((ok, non) => {
+    if (!f) return non({ code: 'fenetre' });
+    const finir = (suite) => { clearInterval(veille); removeEventListener('message', ecoute); suite(); };
+    const ecoute = ({ origin, source, data }) => { if (origin === lui && source === f && data?.msg === 'puter.token' && data.msg_id === numero) finir(() => (data.success && data.token ? ok(data.token) : non({ code: 'panne' }))); };
+    const veille = setInterval(() => { if (f.closed) setTimeout(() => finir(() => non({ code: 'cancelled' })), 500); }, 300); // le jeton peut arriver juste après la fermeture
+    addEventListener('message', ecoute);
+  });
 }
 
 /* Connexion par compte (OpenRouter, OAuth PKCE) : la page part, puis revient avec un code échangé contre une clé. */
