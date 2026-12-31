@@ -65,6 +65,8 @@ Le cours d'exemple, le quiz et les cours reçus d'un ami marchent sans IA. Pour 
 | [Mistral](https://console.mistral.ai/api-keys) | Clé | Payant à l'usage | Avant 18 ans, demande l'accord d'un parent. |
 | [Gemini](https://aistudio.google.com/apikey) | Clé | Payant en Europe | 18 ans et plus. |
 
+Pour changer de compte ou le retirer, touche **Me déconnecter** sur l'accueil. Tes cours restent sur l'appareil.
+
 Branches-en deux : si la préférée n'a plus de crédit ou ne répond pas, l'autre prend le relais toute seule.
 
 > [!IMPORTANT]
