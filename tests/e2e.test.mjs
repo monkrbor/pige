@@ -84,7 +84,7 @@ const pas = {
     const r = await page({ rep: '{"doute":"Ce n’est pas un cours, c’est un chat."}' }); await r.click('#b-photo'); await r.setInputFiles('#photos', photo()); await r.locator('.vues img').waitFor(); await r.click('#b-faire');
     assert.match(await lire(r, '[role=alert]'), /un chat/); assert.equal(await r.locator('.vues img').count(), 1);
     const t = await page({ lent: 400 }); await t.click('#b-photo'); await t.fill('#colle', 'x'); await t.click('#b-faire'); await t.click('#b-stop'); await t.locator('#colle').waitFor(); assert.equal(await t.inputValue('#colle'), 'x');
-    const u = await page({ sans: true }); await u.click('#b-photo'); assert.match(await lire(u, '[role=alert]'), /Il faut une IA/); assert.ok(await u.locator('#b-faire').isDisabled());
+    const u = await page({ sans: true }); await u.click('#b-photo'); assert.match(await lire(u, '[role=alert]'), /Connecte-toi pour que l’IA/); assert.equal(await u.locator('#b-faire').count(), 0, 'pas de bouton gris sans explication'); assert.ok(await u.locator('.pied #b-gratuit').isEnabled());
   },
   async 'site : clés, IA préférée, relais automatique'() {
     const recus = [], etat = { claude: 402, mistral: 200, coupe: false };
@@ -148,9 +148,12 @@ const pas = {
         recus.push(q.postDataJSON()); if (etat.code !== 200) return r.fulfill({ status: etat.code, headers: LIBRE, body: '{"code":"insufficient_funds"}' });
         return r.fulfill({ status: 200, headers: { ...LIBRE, 'content-type': 'application/x-ndjson' }, body: [...parts(EXEMPLE).map((text) => ({ type: 'text', text })), { type: 'usage', finish_reason: 'stop' }].map((o) => JSON.stringify(o)).join('\n') }); }); // sans retour à la ligne final
     } });
-    await p.click('#b-photo'); await vue(p, '58-sans-ia'); await p.setInputFiles('#photos', photo()); await p.locator('.vues img').waitFor();
+    const invite = await p.context().newPage(); await invite.goto(p.url()); await invite.locator('#b-gratuit').waitFor(); await vue(invite, '61-accueil-sans-ia'); assert.match(await lire(invite, '.actions'), /Pour commencer, connecte-toi/);
+    await invite.click('#b-gratuit'); await invite.waitForURL(/#ajout/); assert.ok(await invite.locator('#b-faire').isVisible(), 'connecté depuis l’accueil : prêt à ajouter un cours');
+    await invite.goto(p.url().split('#')[0]); await invite.locator('#b-photo.b').waitFor(); assert.equal(await invite.locator('#b-gratuit').count(), 0); await invite.evaluate(() => localStorage.clear()); await invite.close();
+    await p.click('#b-photo'); await vue(p, '58-sans-ia'); await p.fill('#colle', 'le marketing'); await p.setInputFiles('#photos', photo()); await p.locator('.vues img').waitFor();
     etat.fermer = true; await p.click('#b-gratuit'); await p.waitForTimeout(1500); assert.equal(await p.evaluate(() => localStorage.getItem('pige-ia')), null); assert.ok(await p.locator('#b-gratuit').isVisible(), 'fenêtre fermée : rien ne change');
-    etat.fermer = false; await p.click('#b-gratuit'); await p.locator('#b-gratuit').waitFor({ state: 'detached' }); assert.equal(await p.locator('.vues img').count(), 1, 'les photos restent'); assert.equal(venu, new URL('/', p.url()).href, 'Puter doit voir le nom du site, et rien de plus');
+    etat.fermer = false; await p.click('#b-gratuit'); await p.locator('#b-gratuit').waitFor({ state: 'detached' }); assert.equal(await p.locator('.vues img').count(), 1, 'les photos restent'); assert.equal(await p.inputValue('#colle'), 'le marketing', 'le texte reste'); assert.ok(await p.locator('#b-faire').isEnabled()); assert.equal(venu, new URL('/', p.url()).href, 'Puter doit voir le nom du site, et rien de plus');
     assert.match(await p.evaluate(() => localStorage.getItem('pige-ia')), /jeton-1/); await vue(p, '59-connecte'); assert.match(await lire(p, '.pied'), /Claude \(Puter\)/);
     await p.click('#b-faire'); await p.locator('.fiche').first().waitFor(); assert.equal(await p.locator('.fiche').count(), 4); assert.equal(await p.locator('.note').count(), 0);
     assert.equal(recus[0].auth_token, 'jeton-1'); assert.equal(recus[0].args.model, 'petit', 'la plus récente qui lit les images et coûte peu'); assert.equal(recus[0].args.messages[0].content.length, 3); assert.match(recus[0].args.messages[0].content[0].image_url.url, /^data:image\/jpeg/);

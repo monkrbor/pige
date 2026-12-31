@@ -379,6 +379,8 @@ const param = () => location.hash.slice(1).split('-')[1];
 const barre = (droite = '', vers = 'accueil') => `<header class="l large"><button class="rond" data-f="${vers}" aria-label="Retour">${icone(I.retour)}</button>${droite}</header>`;
 const quand = (t) => { const j = Math.round((t - R.jour(Date.now())) / 86400000); return j <= 0 ? "aujourd'hui" : j === 1 ? 'demain' : j < 7 ? new Date(t).toLocaleDateString('fr-FR', { weekday: 'long' }) : `dans ${j} jours`; };
 
+// Sans IA rien ne se crée : l'accueil et la page d'ajout le disent d'entrée, avec le même bouton.
+const BRANCHER = '<button class="b" id="b-gratuit" data-f="compte" data-id="puter">Me connecter gratuitement</button>', POURQUOI = 'Une seule fois, avec ton compte Google, Microsoft ou Apple. Puter t’offre un petit crédit Claude chaque mois. 13 ans minimum, et avant 15 ans avec l’accord d’un parent.';
 const VUES = {
   ''() {
     const qs = toutes(), dues = R.dues(qs, Date.now()), prem = dues.length && qs.find((q) => q.id === R.seance(qs, Date.now(), 1)[0]);
@@ -386,7 +388,7 @@ const VUES = {
     const iphone = surSite && navigator.standalone === false ? '<p class="note">Sur iPhone et iPad, ajoute Pigé à ton écran d’accueil (Partager, puis « Sur l’écran d’accueil ») avant de créer tes cours. Sinon Safari les efface après sept jours sans visite.</p>' : '';
     if (!etat.cours.length) return `<div class="bande" style="flex:1;display:flex;flex-direction:column">${tete}<div class="l large accueil vide">
 <div class="actions"><h1>Prends tes notes en photo. Retiens-les.</h1><p style="font-size:19px;max-width:34ch">Pigé en fait des fiches, puis t'interroge jusqu'à ce que ça rentre.</p>
-<button class="b" id="b-photo" data-f="ajout">${icone(I.photo)}Photographier mes notes</button><button class="lien" id="b-ex" data-f="exemple" style="justify-self:start">Essayer avec un cours d'exemple</button>${iphone}</div>
+${surSite && !equipe().length ? `<p><strong>Pour commencer, connecte-toi.</strong> ${POURQUOI}</p>${BRANCHER}<button class="lien" id="b-photo" data-f="ajout" style="justify-self:start">J'ai reçu un cours d'un ami</button>` : `<button class="b" id="b-photo" data-f="ajout">${icone(I.photo)}Photographier mes notes</button>`}<button class="lien" id="b-ex" data-f="exemple" style="justify-self:start">Essayer avec un cours d'exemple</button>${iphone}</div>
 <div class="scene" aria-hidden="true"><div class="cahier"><p>La photosynthèse\n\nLa plante fabrique\nsa matière organique\navec eau + CO₂\net de la lumière.\n\n→ chloroplastes\n→ chlorophylle\n\nCO₂ : stomates\neau : racines</p></div>
 <div class="bristol"><b>Le principe</b>La <mark>chlorophylle</mark> capte l'énergie de la lumière.</div><div class="bristol" style="--f:#ff9ecb"><b>Ce qui entre</b>Le CO₂ passe par les <mark>stomates</mark>.</div></div></div></div>`;
     const c1 = prem && cours(prem.cours), apres = R.prochaine(qs), rayon = parDate(), proche = rayon.find((c) => R.aVenir(c, Date.now()));
@@ -404,12 +406,12 @@ ${prem ? `<button class="pile" data-f="reviser" tabindex="-1" aria-hidden="true"
     if (gen?.ctl) return `${barre(`<button class="lien" id="b-stop" data-f="stopper">Arrêter</button>`)}<div class="l bloc" style="text-align:center"><h1 id="lit">${gen.sujet ? 'J’écris ton cours' : 'Je lis tes notes'}</h1><p class="sous" id="compte" role="status">${gen.rates.length ? `${esc(gen.rates.at(-1))} ${gen.nom} prend le relais.` : 'Compte une petite minute.'}</p><div class="lecture" id="lecture"><div class="bristol page" style="--r:-3deg;${photos[0] ? `background-image:url(${photos[0].url})` : ''}"><i class="balai"></i></div></div></div>`;
     const file = equipe(), peut = file.length && limites?.images, pret = !ouvre && file.length && (photos.length || colle.trim()), absente = !file.length && (surSite || ia === null);
     return `${barre()}<div class="l bloc"><h1>Montre-moi ton cours</h1>
-${gen?.panne || absente ? `<div class="note" role="alert"><p>${gen?.panne ? esc(gen.panne) : surSite ? 'Il faut une IA pour lire tes notes. Connecte-toi une seule fois avec ton compte Google, Microsoft ou Apple : Puter t’offre un crédit Claude chaque mois, sans clé. 13 ans minimum, et avant 15 ans avec l’accord d’un parent.' : "Claude n'est pas joignable ici. Connecte-toi à claude.ai et fais ta propre copie de cette page, ou va sur monkrbor.github.io/pige : c'est gratuit."}</p>${surSite && absente ? '<button class="b" id="b-gratuit" data-f="compte" data-id="puter">Me connecter</button>' : ''}${surSite && (absente || gen?.acces) ? `<button class="lien" id="b-acces" data-f="reglages" style="justify-self:start">${absente ? 'Choisir une autre IA' : 'Ajouter une autre IA'}</button>` : ''}</div>` : ''}
+${gen?.panne || absente ? `<div class="note" role="alert"><p>${gen?.panne ? esc(gen.panne) : surSite ? `Connecte-toi pour que l’IA fasse tes fiches. ${POURQUOI}` : "Claude n'est pas joignable ici. Connecte-toi à claude.ai et fais ta propre copie de cette page, ou va sur monkrbor.github.io/pige : c'est gratuit."}</p>${surSite && (absente || gen?.acces) ? `<button class="lien" id="b-acces" data-f="reglages" style="justify-self:start">${absente ? 'Choisir une autre IA' : 'Ajouter une autre IA'}</button>` : ''}</div>` : ''}
 ${photos.length ? `<ul class="vues">${photos.map((p, i) => `<li><img src="${p.url}" alt="Page ${i + 1}"><button data-f="retirer" data-id="${i}" aria-label="Retirer la page ${i + 1}">${icone(I.fermer)}</button></li>`).join('')}<li style="background:none"><button class="plus" data-f="choisir" style="position:static;width:100%;height:100%">${icone(I.plus)}Page</button></li></ul>`
       : file.length && !peut ? '' : `<button class="depot" id="depot" data-f="choisir">${icone(I.photo)}<span>Photographier mes notes</span><small>Ou glisse ici des photos ou un PDF</small></button>`}
 ${file.length && !peut ? '' : `<button class="lien" id="b-pdf" data-f="choisirPdf" style="justify-self:start">Ajouter un PDF</button>`}
 <label for="colle" class="sous">${photos.length ? 'Ajoute du texte si tu veux' : 'Ou écris juste un sujet, ou colle ton cours'}</label><textarea id="colle" rows="${photos.length ? 2 : 4}" placeholder="TCP/IP, adressage IP… ou tout un chapitre">${esc(colle)}</textarea></div>
-<div class="pied"><div class="l"><button class="b" id="b-faire" data-f="generer" ${pret ? '' : 'disabled'}>${ouvre ? 'J’ouvre le PDF…' : 'Faire mes fiches'}</button><p class="sous" style="font-size:14px;text-align:center;margin-top:10px">${file.length ? `${file[0].nom} lit tes pages avec ${surSite ? 'ton accès' : 'ton compte'}. ` : ''}Pigé ne les garde pas.</p></div></div>`;
+<div class="pied"><div class="l">${surSite && absente ? BRANCHER : `<button class="b" id="b-faire" data-f="generer" ${pret ? '' : 'disabled'}>${ouvre ? 'J’ouvre le PDF…' : 'Faire mes fiches'}</button>`}<p class="sous" style="font-size:14px;text-align:center;margin-top:10px">${file.length ? `${file[0].nom} lit tes pages avec ${surSite ? 'ton accès' : 'ton compte'}. ` : ''}Pigé ne les garde pas.</p></div></div>`;
   },
 
   reglages() {
@@ -553,7 +555,7 @@ const gestes = {
   async compte(id) { // Puter ouvre une fenêtre : la page et les photos restent là. OpenRouter fait quitter la page.
     if (id !== 'puter') return IA.partir();
     try { brancher(id, await IA.entrer()); } catch (e) { if (e.code !== 'cancelled') annoncer(e.code === 'fenetre' ? 'Ton navigateur a bloqué la fenêtre de Puter. Autorise-la, puis réessaie.' : 'La connexion n’a pas abouti. Réessaie.'); }
-    if (['ajout', 'reglages'].includes(vue())) rendre();
+    if (!vue() && acces.cles[id]) aller('ajout'); else if (['ajout', 'reglages'].includes(vue())) rendre();
   },
   debrancher(id) {
     const avant = acces, { [id]: _, ...cles } = acces.cles; acces = { ...acces, cles, prefere: acces.prefere === id ? undefined : acces.prefere }; noterAcces(); rendre();
@@ -614,7 +616,7 @@ document.addEventListener('submit', (e) => {
 async function recevoir(texte) {
   try { const id = creer(await R.decoder(texte), 'Cours reçu'); colle = ''; ecrireLocal(CLE + '-colle', ''); aller(`cours-${id}`); annoncer(`« ${cours(id).titre} » est dans tes cours`); } catch { annoncer('Ce code est incomplet. Recopie tout le message de ton ami.'); }
 }
-document.addEventListener('input', (e) => { if (e.target.form?.id === 'copie') { copie.saisies[e.target.name] = e.target.value; copies = [copie, ...copies.filter((x) => x.cours !== copie.cours)]; noterCopies(); } if (e.target.id === 'brouillon') { exo.texte = e.target.value; noterExo(); if ($('b-noter')) $('b-noter').disabled = !exo.texte.trim(); } if (e.target.id === 'colle') { if (R.CODE.test(e.target.value)) return recevoir(e.target.value); colle = e.target.value; ecrireLocal(CLE + '-colle', colle); $('b-faire').disabled = !(!ouvre && equipe().length && (photos.length || colle.trim())); } });
+document.addEventListener('input', (e) => { if (e.target.form?.id === 'copie') { copie.saisies[e.target.name] = e.target.value; copies = [copie, ...copies.filter((x) => x.cours !== copie.cours)]; noterCopies(); } if (e.target.id === 'brouillon') { exo.texte = e.target.value; noterExo(); if ($('b-noter')) $('b-noter').disabled = !exo.texte.trim(); } if (e.target.id === 'colle') { if (R.CODE.test(e.target.value)) return recevoir(e.target.value); colle = e.target.value; ecrireLocal(CLE + '-colle', colle); if ($('b-faire')) $('b-faire').disabled = !(!ouvre && equipe().length && (photos.length || colle.trim())); } });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'photos' || e.target.id === 'pdf') { ajouter([...e.target.files]); e.target.value = ''; }
   if (e.target.id === 'choix') { acces = { ...acces, choix: e.target.value }; noterAcces(); rendre(); }
