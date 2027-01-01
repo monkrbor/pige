@@ -399,10 +399,10 @@ ${surSite && !equipe().length ? `<p><strong>Pour commencer, connecte-toi.</stron
     return `<div class="bande">${tete}<div class="l large accueil"><div class="actions">
 <h1>${dues.length ? `${s(dues.length, 'question')} à revoir` : 'Tout est à jour'}</h1><p style="font-size:19px">${dues.length ? `Environ ${s(Math.max(1, Math.round(Math.min(12, dues.length) / 3)), 'minute')} pour ${dues.length > 12 ? 'les 12 premières' : dues.length > 1 ? 'les faire toutes' : 'la faire'}.` : apres ? `Prochaines questions ${quand(apres)}.` : 'Ajoute un cours pour commencer.'}</p>
 ${proche ? `<p style="font-size:19px"><strong>${esc(proche.titre)}</strong> : contrôle ${quand(R.dateDe(proche.controle))}.</p>` : ''}
-${dues.length ? `<button class="b" id="b-go" data-f="reviser">M'interroger</button>` : ''}${semaine()}</div>
-${prem ? `<button class="pile" data-f="reviser" tabindex="-1" aria-hidden="true"><span class="bristol"></span><span class="bristol"></span><span class="bristol"><span class="q">${esc(prem.q)}</span><span class="sous">${esc(c1.titre)}</span></span></button>` : ''}</div></div>
+${qs.length ? `<div class="modes"><button class="b" id="b-toutes" data-f="cartes">Flashcards</button>${dues.length ? `<button class="b b2" id="b-go" data-f="reviser">M'interroger</button>` : ''}</div>` : ''}${semaine()}</div>
+${prem ? `<button class="pile" data-f="cartes" data-id="${c1.id}" tabindex="-1" aria-hidden="true"><span class="bristol"></span><span class="bristol"></span><span class="bristol"><span class="q">${esc(prem.q)}</span><span class="sous">${esc(c1.titre)}</span></span></button>` : ''}</div></div>
 <div class="l large rayon">${iphone}<h2>Mes cours</h2>${rayon.map((c) => { const p = R.maitrise(c.questions), d = R.dues(questions(c), Date.now()).length;
-      return `<button class="cours" data-f="ouvrir" data-id="${c.id}" style="--f:${fluo(c)};--p:${p}%"><span class="stab"><span>${esc(c.titre)}</span></span><span class="pc">${p} %</span><span class="sous">${[R.aVenir(c, Date.now()) && `Contrôle ${quand(R.dateDe(c.controle))}`, c.exemple ? 'Exemple' : c.matiere, s(c.fiches.length, 'fiche'), d ? `${d} à revoir` : c.questions.length ? `à revoir ${quand(R.prochaine(questions(c)))}` : ''].filter(Boolean).map(esc).join(', ')}</span></button>`; }).join('')}</div>
+      return `<div class="rang" style="--f:${fluo(c)};--p:${p}%"><button class="cours" data-f="ouvrir" data-id="${c.id}"><span class="stab"><span>${esc(c.titre)}</span></span><span class="pc">${p} %</span><span class="sous">${[R.aVenir(c, Date.now()) && `Contrôle ${quand(R.dateDe(c.controle))}`, c.exemple ? 'Exemple' : c.matiere, s(c.fiches.length, 'fiche'), d ? `${d} à revoir` : c.questions.length ? `à revoir ${quand(R.prochaine(questions(c)))}` : ''].filter(Boolean).map(esc).join(', ')}</span></button><div class="gestes">${c.questions.length ? `<button class="b fluo" data-f="cartes" data-id="${c.id}" aria-label="Flashcards, ${esc(c.titre)}">Flashcards</button>` : ''}<button class="b b2" data-f="envoyer" data-id="${c.id}" aria-label="Partager ${esc(c.titre)}">Partager</button></div></div>`; }).join('')}</div>
 <div class="pied"><div class="l large"><button class="b" id="b-photo" data-f="ajout">${icone(I.photo)}Ajouter un cours</button></div></div>`;
   },
 
@@ -604,11 +604,11 @@ const gestes = {
   },
   juste(i) { const j = copie.justes; if (!j.delete(+i)) j.add(+i); noter(); rendre(); },
   finBlanc() { const id = copie.cours; if (copies.includes(copie)) annoncer('Copie gardée. Touche « Contrôle blanc » pour la finir.'); copie = null; aller(`cours-${id}`); },
-  async envoyer() {
-    const c = cours(param()), adresse = lien(c);
-    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: c.titre, text: `Mes flashcards « ${c.titre} »`, url: await adresse }); } catch (e) { if (e.name === 'AbortError') return; }
+  async envoyer(id) {
+    const c = cours(id ?? param()), adresse = lien(c), texte = `Mes flashcards « ${c.titre} »`;
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: c.titre, text: texte, url: await adresse }); } catch (e) { if (e.name === 'AbortError') return; }
     try { // la promesse va dans le presse-papiers : Safari refuse une copie qui arrive après une attente
-      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': adresse.then((a) => new Blob([a], { type: 'text/plain' })) })]); annoncer('Lien copié. Colle-le dans un message : il ouvre le cours.');
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': adresse.then((a) => new Blob([a], { type: 'text/plain' })), 'text/html': adresse.then((a) => new Blob([`<a href="${esc(a)}">${esc(texte)}</a>`], { type: 'text/html' })) })]); annoncer('Lien copié. Colle-le dans un message : il ouvre le cours.');
     } catch { if (surSite) prompt('Copie ce lien et envoie-le :', await adresse); else annoncer('Copie refusée par le navigateur'); }
   },
   async telecharger() {
@@ -620,7 +620,10 @@ const gestes = {
     } catch { annoncer('Le PDF n’a pas été enregistré'); }
     b.disabled = false;
   },
-  cartes(id) { const file = R.melanger(cours(id).questions).map((q) => `${id}/${q.id}`); seance = { cartes: true, cours: id, file, total: file.length, rates: new Set() }; presenter(); $('mot').hidden = true; aller('quiz'); },
+  cartes(id) { // sans cours, depuis l'accueil : 20 cartes de tous les cours, celles à revoir d'abord
+    const file = id ? R.melanger(cours(id).questions).map((q) => `${id}/${q.id}`) : R.seance(toutes(), Date.now(), 20);
+    seance = { cartes: true, cours: id || null, file, total: file.length, rates: new Set() }; presenter(); $('mot').hidden = true; aller('quiz');
+  },
   tourner(_, k) {
     if (glisse) return; // un glissé qui revient n'est pas un toucher
     const dos = k.classList.toggle('dos'), [a, b] = k.querySelectorAll('.face'); a.ariaHidden = dos; b.ariaHidden = !dos; $('dit').textContent = dos ? b.innerText : a.innerText;
