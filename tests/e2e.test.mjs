@@ -20,8 +20,9 @@ const faux = ({ rep, reps = [], panne, lent }) => {
   ia.limits = async () => ({ maxPromptBytes: 262144, images: { maxCount: 4, maxInputBytes: 2e7, mediaTypes: ['image/jpeg'] } });
   window.claude = { use: async (n) => ({ sample: ia, user: { id: async () => 'moi' }, db: { collection: () => ({ onSnapshot: (f) => { ab.push(f); setTimeout(envoyer, 50); } }), doc: (p) => { const k = p.split('/')[3]; return { set: async (v) => { docs[k] = v; noter(); }, delete: async () => { delete docs[k]; noter(); } }; } } })[n] ?? null };
 };
-async function page(o = {}, taille = [390, 844], sombre) {
-  const c = await nav.newContext({ viewport: { width: taille[0], height: taille[1] }, timezoneId: 'Europe/Paris', ignoreHTTPSErrors: true, serviceWorkers: o.horsLigne ? 'allow' : 'block', colorScheme: sombre ? 'dark' : 'light', hasTouch: taille[0] < 600, deviceScaleFactor: taille[0] < 600 ? 2 : 1 }), p = await c.newPage();
+const autres = [], seul = async () => { const n = await chromium.launch(); autres.push(n); return n; }; // les pages d'un navigateur ont le même presse-papiers : un test qui copie prend le sien
+async function page({ nav: chez = nav, ...o } = {}, taille = [390, 844], sombre) {
+  const c = await chez.newContext({ viewport: { width: taille[0], height: taille[1] }, timezoneId: 'Europe/Paris', ignoreHTTPSErrors: true, serviceWorkers: o.horsLigne ? 'allow' : 'block', colorScheme: sombre ? 'dark' : 'light', hasTouch: taille[0] < 600, deviceScaleFactor: taille[0] < 600 ? 2 : 1 }), p = await c.newPage();
   p.setDefaultTimeout(5000); p.on('pageerror', (e) => erreurs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && erreurs.push(m.text()));
   await p.clock.install({ time: new Date('2027-01-04T18:00:00+01:00') });
   if (!o.sans) await p.addInitScript(faux, { rep: EXEMPLE, lent: 5, ...o });
@@ -230,7 +231,7 @@ const pas = {
     const r = await page({ panne: 'rate_limited', rep: '' }); await r.click('#b-ex'); await r.locator('#b-plus').click(); await r.locator('#mot', { hasText: 'Limite d’utilisation' }).waitFor(); await r.locator('.fiche [data-f=expliquer]').first().click(); await r.locator('#expl', { hasText: 'Limite' }).waitFor();
   },
   async 'envoyer un cours à un ami, sans IA chez lui'() {
-    const p = await page(); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.click('#b-ex'); await p.locator('.fiche').first().waitFor(); await p.click('#b-ami'); await p.locator('#mot', { hasText: 'Copié' }).waitFor();
+    const p = await page({ nav: await seul() }); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.click('#b-ex'); await p.locator('.fiche').first().waitFor(); await p.click('#b-ami'); await p.locator('#mot', { hasText: 'Copié' }).waitFor();
     const message = await p.evaluate(() => navigator.clipboard.readText()); assert.match(message, /^https:\/\/monkrbor\.github\.io\/pige\/#recu-PIGE1\.\S+\.fin$/);
     const q = await page({ sans: true }); await q.click('#b-photo'); await q.fill('#colle', message.slice(0, -400)); await q.locator('#mot', { hasText: 'incomplet' }).waitFor(); await q.fill('#colle', message); await q.locator('.fiche').first().waitFor();
     assert.equal(await q.locator('.fiche').count(), 4); assert.match(await lire(q, 'summary'), /10 questions/); assert.match(await lire(q, 'header'), /0 % su/); await q.click('#b-go'); await repondre(q, true);
@@ -251,7 +252,7 @@ const pas = {
       if (u.pathname === '/whoami') return dire({ username: 'eleve', app_name: 'app-1' });
       if (u.pathname === '/batch') { const corps = q.postData(); assert.match(corps, /"path":"\/eleve\/AppData\/app-1"/); fichiers.set(uid, corps.match(/PIGE1\.[\w!/-]+/)[0]); return dire({ results: [{ uid }] }); }
       if (u.pathname === '/sign') return dire({ signatures: [{ uid, signature, expires: +expires }] }); });
-    const ouvrir = async (branche) => { const p = await page({ sans: true, route: puter }); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); if (branche) { await p.evaluate(() => localStorage.setItem('pige-ia', JSON.stringify({ prefere: 'puter', cles: { puter: 'jeton' } }))); await p.reload(); } await p.click('#b-ex'); await p.locator('#b-partager').waitFor(); return p; };
+    const chez = await seul(), ouvrir = async (branche) => { const p = await page({ nav: chez, sans: true, route: puter }); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); if (branche) { await p.evaluate(() => localStorage.setItem('pige-ia', JSON.stringify({ prefere: 'puter', cles: { puter: 'jeton' } }))); await p.reload(); } await p.click('#b-ex'); await p.locator('#b-partager').waitFor(); return p; };
     const copier = async (p) => { await p.evaluate(() => { document.getElementById('mot').hidden = true; }); await p.click('#b-partager'); await p.locator('#mot', { hasText: 'Lien copié' }).waitFor(); return p.evaluate(() => navigator.clipboard.readText()); };
     const p = await ouvrir(true);
     const court = await copier(p); assert.match(court, /\/pige\/#c-[\w/-]{73}$/); assert.ok(court.length < 120, `${court.length} caractères`);
@@ -280,7 +281,7 @@ const pas = {
     await p.keyboard.press('ArrowRight'); await p.locator('.pc', { hasText: '2/10' }).waitFor();
     for (let i = 3; i <= 10; i++) { await p.locator('.flash:not([data-part])').waitFor(); await p.click('#b-oui'); await p.locator(i < 10 ? '.pc' : '.score', { hasText: i < 10 ? `${i}/10` : '9 sur 10' }).waitFor(); }
     assert.match(await lire(p, '.bristol'), new RegExp(deux.slice(0, 12).replace(/[?]/g, '.'))); await vue(p, '122-flashcards-fin'); await p.click('#b-encore'); await p.locator('.pc', { hasText: '0/10' }).waitFor(); await p.click('[data-f=quitter]'); await p.locator('header', { hasText: /[1-9]\d* % su/ }).waitFor();
-    const h = await page({ sans: true }); await h.context().grantPermissions(['clipboard-read', 'clipboard-write']); await h.click('#b-ex'); await h.locator('#b-cartes').waitFor(); await h.click('[data-f=accueil]'); // tout se fait aussi depuis l'accueil, sans ouvrir le cours
+    const h = await page({ nav: await seul(), sans: true }); await h.context().grantPermissions(['clipboard-read', 'clipboard-write']); await h.click('#b-ex'); await h.locator('#b-cartes').waitFor(); await h.click('[data-f=accueil]'); // tout se fait aussi depuis l'accueil, sans ouvrir le cours
     await h.evaluate(() => { const e = JSON.parse(localStorage.getItem('pige')); e.cours.push({ ...structuredClone(e.cours[0]), id: 'deux', titre: 'Deuxième' }, { ...structuredClone(e.cours[0]), id: 'trois', titre: 'Troisième' }); localStorage.setItem('pige', JSON.stringify(e)); }); await h.reload(); await h.locator('.rang').nth(2).waitFor(); await vue(h, '125-accueil-gestes');
     await h.locator('.rang', { hasText: 'Deuxième' }).locator('[data-f=envoyer]').click(); await h.locator('#mot', { hasText: 'Lien copié' }).waitFor(); const html = await h.evaluate(async () => (await (await navigator.clipboard.read())[0].getType('text/html')).text()); assert.match(html, /Mes flashcards « Deuxième »/); assert.match(html, /#recu-PIGE1\./);
     await h.locator('.rang', { hasText: 'Deuxième' }).locator('[data-f=cartes]').click(); await h.locator('.pc', { hasText: '0/10' }).waitFor(); await h.goBack(); await h.click('#b-toutes'); await h.locator('.pc', { hasText: '0/20' }).waitFor(); await h.click('#b-oui'); await h.locator('.pc', { hasText: '1/20' }).waitFor(); await h.click('[data-f=quitter]'); await h.locator('.rang').first().waitFor();
@@ -288,7 +289,7 @@ const pas = {
   },
   async 'fiche de révision : tableau, gardée, partagée, refaite'() {
     const feuille = (n) => [{ essentiel: 'L’alphabet arabe a **28 lettres**.' }, { section: 'Les lettres', colonnes: ['Lettre', 'Nom', 'Son'], lignes: [['ب', 'bâʾ', 'b'], ['ت', 'tâʾ'], ...Array.from({ length: n }, (_, i) => [`x${i}`, '<b>nom</b>', 's'])] }, { section: 'Pièges', points: ['ب a **un point**.'] }].map((x) => JSON.stringify(x)).join('\n');
-    const p = await page({ lent: 300, reps: [['une seule feuille', feuille(3)]] }); await p.click('#b-ex'); await p.click('#b-synthese'); await p.locator('[role=status]', { hasText: 'J’écris ta fiche' }).waitFor(); await p.locator('.essentiel').waitFor(); await p.locator('#b-resumer', { hasText: 'Refaire' }).waitFor(); await vue(p, '130-synthese');
+    const p = await page({ nav: await seul(), lent: 300, reps: [['une seule feuille', feuille(3)]] }); await p.click('#b-ex'); await p.click('#b-synthese'); await p.locator('[role=status]', { hasText: 'J’écris ta fiche' }).waitFor(); await p.locator('.essentiel').waitFor(); await p.locator('#b-resumer', { hasText: 'Refaire' }).waitFor(); await vue(p, '130-synthese');
     assert.equal(await p.locator('tbody tr').count(), 5); assert.equal(await p.locator('.signe').count(), 2, 'les lettres arabes en grand, pas « bâʾ »'); assert.match(await lire(p, 'tbody tr:nth-child(3)'), /<b>nom<\/b>/); assert.equal(await p.locator('tbody tr:nth-child(2) td').count(), 2, 'une case manquante reste vide');
     await p.click('[data-f=finSynthese]'); await p.click('[data-f=accueil]'); await p.click('.rang [data-f=synthese]'); await p.locator('table').waitFor(); assert.equal((await p.evaluate(() => window.appels)).length, 1, 'gardée : l’IA n’est pas redemandée'); await p.reload(); await p.locator('table').waitFor();
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.click('.pied [data-f=envoyer]'); await p.locator('#mot', { hasText: 'Lien copié' }).waitFor(); const lien = await p.evaluate(() => navigator.clipboard.readText());
@@ -392,6 +393,6 @@ const pas = {
   },
 };
 const res = await Promise.all(Object.entries(pas).map(async ([nom, f]) => { try { await f(); console.log('ok  ', nom); return true; } catch (e) { console.log('RATÉ', nom, '\n', e.stack?.split('\n').slice(0, 12).join('\n')); return false; } }));
-await nav.close(); srv.close();
+await Promise.all([nav, ...autres].map((n) => n.close())); srv.close();
 if (erreurs.length) console.log('Erreurs de page :', [...new Set(erreurs)]);
 process.exitCode = res.every(Boolean) && !erreurs.length ? 0 : 1;
