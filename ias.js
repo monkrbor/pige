@@ -2,7 +2,7 @@
 // L'ordre de la liste est l'ordre de relais. Toute adresse ajoutée ici doit l'être aussi dans la règle de sécurité d'index.html.
 export const IAS = {
   // « secours » : le choix sans crédit, essayé quand celui de l'élève ne répond pas.
-  puter: { nom: 'Puter', url: 'https://api.puter.com', compte: true, secours: 'gemma', infos: 'Connexion avec ton compte Google, Microsoft ou Apple. Toutes partagent un petit crédit gratuit chaque mois. Gemma n’en utilise pas : elle prend le relais quand il est fini. 13 ans minimum, et avant 15 ans avec l’accord d’un parent. Tes notes passent par Puter, puis par l’IA choisie.',
+  puter: { nom: 'Puter', url: 'https://api.puter.com', compte: true, secours: 'gemma', infos: 'Connexion avec ton compte Google, Microsoft ou Apple. Toutes partagent un petit crédit gratuit chaque mois. Gemma n’en utilise pas : elle prend le relais quand il est fini. 13 ans minimum, et avant 15 ans avec l’accord d’un parent. Tes notes passent par Puter, puis par l’IA choisie. Un cours que tu partages y est copié, pour que le lien soit court.',
     choix: { // « de » : le fournisseur chez Puter, si ce n'est pas la clé ; « debut » : le début du nom de ses IA
       claude: { nom: 'Claude', note: 'Anthropic', debut: 'claude-' }, 'openai-completion': { nom: 'ChatGPT', note: 'OpenAI', debut: 'gpt-' }, gemini: { nom: 'Gemini', note: 'Google', debut: 'gemini-' }, mistral: { nom: 'Mistral', note: 'France', debut: 'mistral-' },
       gemma: { nom: 'Gemma', note: 'Google, sans crédit', de: 'gemini', debut: 'gemma-' }, xai: { nom: 'Grok', note: 'xAI', debut: 'grok-' }, muse: { nom: 'Muse', note: 'Meta', de: 'openrouter', debut: 'openrouter:meta/muse-' },
@@ -121,4 +121,28 @@ export async function revenir() { // la clé, ou null si ce n'est pas un retour 
   const rep = await fetch(`${IAS.openrouter.url}/auth/keys`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, code_verifier: v, code_challenge_method: 'S256' }) });
   const { key } = await rep.json(); if (!rep.ok || !key) throw { code: 'panne' };
   return key;
+}
+
+/* ---------- Lien court ---------- */
+
+// Le cours est rangé dans l'espace Puter de celui qui partage, et Puter signe une adresse que son ami lit sans compte.
+// Le lien porte le numéro du fichier et la signature, en 64 signes, puis la date de fin. Repartager un cours réécrit le même fichier : les liens déjà envoyés suivent.
+const adresseCourte = (court) => {
+  const [, corps, fin] = court.match(/#c-([A-Za-z0-9/-]{64})([a-z0-9]{6,12})(?![A-Za-z0-9/-])/) ?? []; if (!corps) throw { code: 'incomplet' };
+  const hex = [...atob(corps.replaceAll('-', '+'))].map((x) => x.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  return `${IAS.puter.url}/file?${new URLSearchParams({ uid: hex.slice(0, 32).replace(/(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-'), expires: parseInt(fin, 36), signature: hex.slice(32) })}`;
+};
+export async function retirer(court) {
+  const rep = await fetch(adresseCourte(court), { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20000) });
+  if (rep.status === 429 || rep.status >= 500) throw { code: 'panne' }; if (!rep.ok || rep.headers.get('content-length') > 1e6) throw { code: 'incomplet' }; return rep.text();
+}
+export async function deposer(cle, nom, contenu) {
+  const appeler = async (chemin, o) => { const rep = await fetch(`${IAS.puter.url}/${chemin}`, { ...o, headers: { ...o?.headers, Authorization: `Bearer ${cle}` }, signal: AbortSignal.timeout(20000) }); if (!rep.ok) throw { code: codeDe(rep.status) }; return rep.json(); };
+  const moi = await appeler('whoami'), envoi = new FormData(), path = `/${moi.username}/AppData/${moi.app_name}`; // le seul dossier où Puter laisse écrire Pigé
+  envoi.append('fileinfo', JSON.stringify({ name: nom, type: 'text/plain', size: contenu.length }));
+  envoi.append('operation', JSON.stringify({ op: 'write', path, name: nom, overwrite: true, dedupe_name: false, create_missing_ancestors: true, item_upload_id: 0 }));
+  envoi.append('file', new Blob([contenu], { type: 'text/plain' }), nom); await appeler('batch', { method: 'POST', body: envoi });
+  const { signatures: [s] } = await appeler('sign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ path: `${path}/${nom}`, action: 'read' }] }) });
+  const corps = btoa(String.fromCharCode(...(s.uid.replaceAll('-', '') + s.signature).match(/../g).map((x) => parseInt(x, 16)))).replaceAll('+', '-'), court = `#c-${corps}${s.expires.toString(36)}`;
+  if ((await retirer(court)) !== contenu) throw { code: 'panne' }; return court; // relu comme le fera l'ami : un lien qui ne marche pas n'est jamais donné
 }

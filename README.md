@@ -42,7 +42,7 @@ Gratuit, sans pub, sans compte, code ouvert. Sur iPhone, Android, tablette et or
 - **Série de jours.** Pour réviser un peu chaque jour.
 - **Flashcards.** Touche la carte pour la retourner, glisse-la à droite si tu sais, à gauche sinon : elle reviendra. Le PDF s'imprime, se coupe et se plie.
 - **Fiche de révision.** Le cours sur une seule feuille, en tableaux : vocabulaire, dates, formules, alphabet. Elle s'imprime ou s'enregistre en PDF.
-- **Envoyer un cours à un ami.** Un lien : il le touche et le cours s'ouvre, sans compte ni IA chez lui.
+- **Envoyer un cours à un ami.** Un lien : il le touche et le cours s'ouvre, sans compte ni IA chez lui. Le lien est court si tu es connecté avec Puter.
 - **Sans internet.** Fiches, quiz et contrôle blanc marchent hors connexion. L'IA, non.
 
 ## Installer
@@ -86,6 +86,7 @@ Branches-en deux : si la préférée n'a plus de crédit ou ne répond pas, l'au
 
 - Pas de serveur, pas de compte, pas de mesure d'audience. Les cours et les accès aux IA restent dans ton navigateur.
 - Tes notes partent seulement chez l'IA que tu as branchée (en passant par Puter ou OpenRouter si tu les utilises), quand tu lui demandes quelque chose. Évite d'y mettre des informations personnelles.
+- Si tu es connecté avec Puter, « Partager » range une copie du cours dans ton espace Puter, pour faire un lien court. Toute personne qui a le lien peut lire ce cours. Sans Puter, le cours voyage dans le lien lui-même, qui est plus long.
 - Les polices viennent de Google Fonts.
 
 ## Pour les développeurs

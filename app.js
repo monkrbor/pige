@@ -647,7 +647,7 @@ const gestes = {
   juste(i) { const j = copie.justes; if (!j.delete(+i)) j.add(+i); noter(); rendre(); },
   finBlanc() { const id = copie.cours; if (copies.includes(copie)) annoncer('Copie gardée. Touche « Contrôle blanc » pour la finir.'); copie = null; aller(`cours-${id}`); },
   async envoyer(id) {
-    const c = cours(id ?? param()), adresse = lien(c), texte = `Mes flashcards « ${c.titre} »`;
+    const c = cours(id ?? param()), adresse = lienCourt(c), texte = `Mes flashcards « ${c.titre} »`;
     if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: c.titre, text: texte, url: await adresse }); } catch (e) { if (e.name === 'AbortError') return; }
     try { // la promesse va dans le presse-papiers : Safari refuse une copie qui arrive après une attente
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': adresse.then((a) => new Blob([a], { type: 'text/plain' })), 'text/html': adresse.then((a) => new Blob([`<a href="${esc(a)}">${esc(texte)}</a>`], { type: 'text/html' })) })]); annoncer('Lien copié. Colle-le dans un message : il ouvre le cours.');
@@ -696,16 +696,26 @@ document.addEventListener('submit', (e) => {
   const id = e.target.dataset.id, points = $('ed-p').value.split('\n').map((x) => x.replace(/^[-•]\s*/, '').trim()).filter(Boolean), titre = $('ed-t').value.trim();
   edite = null; if (points.length) modifier(param(), (c) => ({ fiches: c.fiches.map((f) => (f.id === id ? { ...f, titre: titre || f.titre, points } : f)) })); rendre();
 });
-// Le lien contient le cours entier, après le # : il ne passe par aucun serveur. « .fin » protège la dernière lettre, que des messageries coupent.
-const lien = async (c) => `${surSite ? location.origin + location.pathname : 'https://monkrbor.github.io/pige/'}#recu-${await R.coder(c)}.fin`;
-function ouvrirLien() { if (R.CODE.test(location.hash)) { const texte = location.hash; history.replaceState(null, '', '#'); recevoir(texte); } } // sans laisser le lien dans l'historique : « Retour » ajouterait le cours une deuxième fois
+// Le lien long contient le cours entier, après le # : il ne passe par aucun serveur. « .fin » protège la dernière lettre, que des messageries coupent.
+const SITE = surSite ? location.origin + location.pathname : 'https://monkrbor.github.io/pige/';
+const lien = async (c) => `${SITE}#recu-${await R.coder(c)}.fin`;
+// Le lien court demande un compte Puter. Sans lui, s'il rate ou s'il traîne, le lien long part : le téléphone refuse un partage qui arrive plus de 5 s après le toucher.
+const courts = new Map(); // par cours, le dernier fait depuis l'ouverture de la page
+async function lienCourt(c) {
+  const cle = surSite && acces.cles.puter, code = await R.coder(c); if (!cle) return lien(c);
+  if (courts.get(c.id)?.code !== code) { const x = { code, fait: IA.deposer(cle, `${c.id}.txt`, code).catch(() => { if (courts.get(c.id) === x) courts.delete(c.id); }) }; courts.set(c.id, x); }
+  const court = await Promise.race([courts.get(c.id).fait, new Promise((ok) => setTimeout(ok, 4000))]); return court ? SITE + court : lien(c);
+}
+const estCourt = (x) => /^#c-|\/pige\/#c-/.test(x);
+function ouvrirLien() { if (R.CODE.test(location.hash) || estCourt(location.hash)) { const texte = location.hash; history.replaceState(null, '', '#'); recevoir(texte); } } // sans laisser le lien dans l'historique : « Retour » ajouterait le cours une deuxième fois
 const memeCours = (a) => (b) => a.titre === b.titre && a.questions.map((q) => q.q).join() === b.questions.map((q) => q.q).join();
 async function recevoir(texte) {
   try {
+    if (!R.CODE.test(texte)) { annoncer('J’ouvre le cours…'); texte = await IA.retirer(texte); }
     const lu = await R.decoder(texte), deja = etat.cours.find(memeCours(lu)), id = deja?.id ?? creer(lu, 'Cours reçu'); if (deja && !deja.synthese && lu.synthese) modifier(id, () => ({ synthese: lu.synthese }));
-    colle = ''; ecrireLocal(CLE + '-colle', ''); aller(`cours-${id}`); annoncer(`« ${cours(id).titre} » est dans tes cours`); } catch { annoncer('Ce lien est incomplet. Demande à ton ami de le renvoyer, ou de t’envoyer le PDF.'); }
+    colle = ''; ecrireLocal(CLE + '-colle', ''); aller(`cours-${id}`); annoncer(`« ${cours(id).titre} » est dans tes cours`); } catch (e) { annoncer(estCourt(texte) && e.code !== 'incomplet' ? 'Impossible d’ouvrir ce cours. Regarde ta connexion, puis touche le lien encore une fois.' : 'Ce lien est incomplet. Demande à ton ami de le renvoyer, ou de t’envoyer le PDF.'); }
 }
-document.addEventListener('input', (e) => { if (e.target.form?.id === 'copie') { copie.saisies[e.target.name] = e.target.value; copies = [copie, ...copies.filter((x) => x.cours !== copie.cours)]; noterCopies(); } if (e.target.id === 'brouillon') { exo.texte = e.target.value; noterExo(); if ($('b-noter')) $('b-noter').disabled = !exo.texte.trim(); } if (e.target.id === 'colle') { if (R.CODE.test(e.target.value)) return recevoir(e.target.value); colle = e.target.value; ecrireLocal(CLE + '-colle', colle); if ($('b-faire')) $('b-faire').disabled = !(!ouvre && equipe().length && (photos.length || colle.trim())); } });
+document.addEventListener('input', (e) => { if (e.target.form?.id === 'copie') { copie.saisies[e.target.name] = e.target.value; copies = [copie, ...copies.filter((x) => x.cours !== copie.cours)]; noterCopies(); } if (e.target.id === 'brouillon') { exo.texte = e.target.value; noterExo(); if ($('b-noter')) $('b-noter').disabled = !exo.texte.trim(); } if (e.target.id === 'colle') { if (R.CODE.test(e.target.value) || estCourt(e.target.value)) return recevoir(e.target.value); colle = e.target.value; ecrireLocal(CLE + '-colle', colle); if ($('b-faire')) $('b-faire').disabled = !(!ouvre && equipe().length && (photos.length || colle.trim())); } });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'photos' || e.target.id === 'pdf') { ajouter([...e.target.files]); e.target.value = ''; }
   if (e.target.name === 'prefere') { acces = { ...acces, prefere: e.target.value }; noterAcces(); rendre(); }

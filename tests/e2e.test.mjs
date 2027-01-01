@@ -242,6 +242,32 @@ const pas = {
     const t = await page({ sans: true }); await t.evaluate((h) => { history.replaceState(null, '', h); location.reload(); }, cadeau); await t.locator('#b-cartes').waitFor(); // page ouverte directement sur le lien
     await r.evaluate(() => { navigator.clipboard.write = () => Promise.reject(new Error('non')); }); const [d] = await Promise.all([r.waitForEvent('dialog'), r.click('#b-partager', { noWaitAfter: true })]); assert.match(d.defaultValue(), /#recu-PIGE1\.\S+\.fin$/, 'copie bloquée : le lien se montre'); await d.dismiss();
   },
+  async 'lien court avec Puter, lien long sinon'() {
+    const fichiers = new Map(), etat = {}, appels = [], uid = 'ab12cd34-0000-4fff-8000-ffeeddccbbaa', signature = 'f0e1d2c3'.repeat(8), expires = '10001798814694';
+    const puter = (p) => p.route('https://api.puter.com/**', async (r) => { const q = r.request(), u = new URL(q.url()), dire = (o, status = 200) => r.fulfill({ status, headers: LIBRE, body: typeof o === 'string' ? o : JSON.stringify(o) });
+      if (q.method() === 'OPTIONS') return dire(''); appels.push(u.pathname); if (etat.muet) return;
+      if (u.pathname === '/file') return etat.coupe ? r.abort() : etat.panne ? dire('{}', 503) : u.searchParams.get('uid') === uid && u.searchParams.get('signature') === signature && u.searchParams.get('expires') === expires ? dire(etat.abime ?? fichiers.get(uid)) : dire('{}', 403);
+      if (q.headers().authorization !== 'Bearer jeton') return dire('{}', 401);
+      if (u.pathname === '/whoami') return dire({ username: 'eleve', app_name: 'app-1' });
+      if (u.pathname === '/batch') { const corps = q.postData(); assert.match(corps, /"path":"\/eleve\/AppData\/app-1"/); fichiers.set(uid, corps.match(/PIGE1\.[\w!/-]+/)[0]); return dire({ results: [{ uid }] }); }
+      if (u.pathname === '/sign') return dire({ signatures: [{ uid, signature, expires: +expires }] }); });
+    const ouvrir = async (branche) => { const p = await page({ sans: true, route: puter }); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); if (branche) { await p.evaluate(() => localStorage.setItem('pige-ia', JSON.stringify({ prefere: 'puter', cles: { puter: 'jeton' } }))); await p.reload(); } await p.click('#b-ex'); await p.locator('#b-partager').waitFor(); return p; };
+    const copier = async (p) => { await p.evaluate(() => { document.getElementById('mot').hidden = true; }); await p.click('#b-partager'); await p.locator('#mot', { hasText: 'Lien copié' }).waitFor(); return p.evaluate(() => navigator.clipboard.readText()); };
+    const p = await ouvrir(true);
+    const court = await copier(p); assert.match(court, /\/pige\/#c-[\w/-]{73}$/); assert.ok(court.length < 120, `${court.length} caractères`);
+    const avant = appels.length; assert.equal(await copier(p), court); assert.equal(appels.length, avant, 'partager encore ne renvoie rien');
+    const original = fichiers.get(uid); for (const titre of ['Photo 2', 'La photosynthèse']) { await p.fill('#titre', titre); await p.locator('#titre').blur(); await copier(p); assert.equal(fichiers.get(uid) === original, titre !== 'Photo 2'); } assert.equal(fichiers.get(uid), original, 'modifié puis remis : le fichier suit');
+
+    const ami = await page({ sans: true, route: puter }), aller = (h) => ami.evaluate((x) => { location.hash = x; }, h), h = court.slice(court.indexOf('#'));
+    await aller(h.slice(0, 40)); await ami.locator('#mot', { hasText: 'incomplet' }).waitFor(); await aller(h.replace('#c-', '#c-A').slice(0, h.length)); await ami.waitForTimeout(200); assert.equal(await ami.locator('.cours').count(), 0);
+    etat.coupe = true; await aller(h); await ami.locator('#mot', { hasText: 'connexion' }).waitFor(); etat.coupe = false; await ami.evaluate(() => { document.getElementById('mot').hidden = true; }); etat.panne = true; await aller(h); await ami.locator('#mot', { hasText: 'connexion' }).waitFor(); etat.panne = false;
+    await aller(h); await ami.locator('#b-cartes').waitFor(); assert.equal(await ami.locator('.fiche').count(), 4); assert.doesNotMatch(ami.url(), /#c-/);
+    const colle = await page({ sans: true, route: puter }); await colle.click('#b-photo'); await colle.fill('#colle', `Tiens : ${court}`); await colle.locator('#b-cartes').waitFor(); // collé au lieu d'être touché
+
+    assert.match(await copier(await ouvrir(false)), /#recu-PIGE1\./, 'pas connecté : lien long');
+    etat.abime = 'autre chose'; const q = await ouvrir(true); assert.match(await copier(q), /#recu-PIGE1\./, 'un lien qui se relit mal n’est pas donné'); delete etat.abime; assert.match(await copier(q), /#c-/, 'et le suivant réessaie');
+    const t = await ouvrir(true), n = appels.length; etat.muet = true; const long = copier(t); while (appels.length === n) await t.waitForTimeout(50); await t.clock.fastForward(4500); assert.match(await long, /#recu-PIGE1\./, 'Puter traîne : lien long, sans bloquer');
+  },
   async 'flashcards : retourner, glisser, rejouer, PDF'() {
     const p = await page({ sans: true }); await p.click('#b-ex'); await p.locator('#b-cartes').waitFor(); await vue(p, '120-cours-flashcards');
     const [pdf] = await Promise.all([p.waitForEvent('download'), p.click('#b-pdf')]), brut = fs.readFileSync(await pdf.path(), 'latin1'); assert.match(brut, /^%PDF-1\.4/); assert.match(brut, /\/Count 2/); assert.match(brut, /URI\(http\S+#recu-PIGE1\.\S+\.fin\)/);
