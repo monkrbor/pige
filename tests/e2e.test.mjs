@@ -271,6 +271,18 @@ const pas = {
     await q.evaluate(() => { window.print = () => { window.imprime = true; }; }); await q.click('[data-f=imprimer]'); assert.ok(await q.evaluate(() => window.imprime)); await q.emulateMedia({ media: 'print' }); assert.ok(!(await q.locator('.pied').isVisible())); assert.ok(await q.locator('table').isVisible());
     const r = await page({ panne: 'rate_limited', rep: '' }); await r.click('#b-ex'); await r.click('#b-synthese'); await r.locator('[role=alert]', { hasText: 'Limite' }).waitFor(); assert.equal(await lire(r, '#b-resumer'), 'Faire ma fiche');
   },
+  async 'fiche de révision : changer de cours ou supprimer pendant que l’IA écrit'() {
+    const { coder } = await import('../revision.js'), long = 'Anticonstitutionnellement'.repeat(3);
+    const code = await coder({ titre: 'Cours B', fiches: [{ id: 'f1', titre: 'F', points: ['p'] }], questions: [{ id: 'q1', fiche: 'f1', q: 'Q ?', r: 'R', faux: ['a', 'b'] }], doutes: [], synthese: { essentiel: '<img src=x onerror=alert(1)>Idée B', parties: [{ titre: '<i>B</i>', colonnes: ['a', 'b', 'c', 'd', 'e'], lignes: [[long, long, long, long, long]] }] } });
+    const A = [{ essentiel: 'Idée A' }, ...Array.from({ length: 6 }, (_, i) => ({ section: `A${i}`, points: ['a'] }))].map((x) => JSON.stringify(x)).join('\n');
+    const p = await page({ lent: 400, reps: [['une seule feuille', A]] }, [340, 640]); await p.click('#b-ex'); await p.evaluate(() => { location.hash = 'ajout'; }); await p.fill('#colle', `https://x/#recu-${code}.fin`); await p.locator('#mot', { hasText: 'Cours B' }).waitFor(); await p.click('[data-f=accueil]');
+    const fiche = (nom) => p.locator('.rang', { hasText: nom }).locator('[data-f=synthese]');
+    await fiche('photosynthèse').click(); await p.locator('.essentiel', { hasText: 'Idée A' }).waitFor(); await p.click('[data-f=finSynthese]'); await p.click('[data-f=accueil]'); await fiche('Cours B').click();
+    await p.locator('#mot', { hasText: 'Ta fiche de révision est prête' }).waitFor(); assert.match(await lire(p, '.essentiel'), /Idée B/, 'la fiche du cours B reste celle du cours B'); assert.equal(await p.locator('#synthese img, #synthese i').count(), 0); await vue(p, '132-synthese-large');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'un tableau trop large défile dans son cadre');
+    await p.click('[data-f=finSynthese]'); await p.click('[data-f=accueil]'); await fiche('photosynthèse').click(); await p.click('#b-resumer'); await p.locator('[role=status]', { hasText: 'J’écris ta fiche' }).waitFor(); await p.click('[data-f=finSynthese]'); await p.click('[data-f=supprimer]'); await p.locator('#mot', { hasText: 'supprimé' }).waitFor();
+    await p.waitForTimeout(3500); assert.doesNotMatch(await p.locator('#mot').innerText().catch(() => ''), /prête/, 'le cours n’est plus là : rien à annoncer'); assert.equal(await p.locator('.rang').count(), 1);
+  },
   async 'exercice : indice, étapes, réponse, un autre'() {
     const exo = (n) => JSON.stringify({ enonce: `Exercice ${n}.\nUne plante absorbe **12** CO₂.`, etapes: ['Regarde le bilan.', '12 ÷ 6 = 2', 'Donc 2 glucoses.'], reponse: `2 molécules de glucose (${n})` });
     const p = await page({ lent: 400, reps: [['deja_faits', exo(2)], ['exercice corrigé', exo(1)]] }); await p.click('#b-ex'); await p.locator('#b-exo').click(); await p.locator('[role=status]', { hasText: 'J’invente' }).waitFor(); await p.locator('#b-etape').waitFor(); await vue(p, '100-exercice');
