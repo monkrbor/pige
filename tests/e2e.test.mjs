@@ -231,9 +231,30 @@ const pas = {
   },
   async 'envoyer un cours à un ami, sans IA chez lui'() {
     const p = await page(); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.click('#b-ex'); await p.locator('.fiche').first().waitFor(); await p.click('#b-ami'); await p.locator('#mot', { hasText: 'Copié' }).waitFor();
-    const message = await p.evaluate(() => navigator.clipboard.readText()); assert.match(message, /La photosynthèse[^]*PIGE1\./);
+    const message = await p.evaluate(() => navigator.clipboard.readText()); assert.match(message, /^https:\/\/monkrbor\.github\.io\/pige\/#recu-PIGE1\.\S+\.fin$/);
     const q = await page({ sans: true }); await q.click('#b-photo'); await q.fill('#colle', message.slice(0, -400)); await q.locator('#mot', { hasText: 'incomplet' }).waitFor(); await q.fill('#colle', message); await q.locator('.fiche').first().waitFor();
     assert.equal(await q.locator('.fiche').count(), 4); assert.match(await lire(q, 'summary'), /10 questions/); assert.match(await lire(q, 'header'), /0 % su/); await q.click('#b-go'); await repondre(q, true);
+
+    const cadeau = message.slice(message.indexOf('#')), r = await page({ sans: true }), ouvrir = (h) => r.evaluate((x) => { location.hash = x; }, h); // le lien, d'un toucher
+    await ouvrir(cadeau.slice(0, 300)); await r.locator('#mot', { hasText: 'incomplet' }).waitFor(); assert.equal(await r.locator('.cours').count(), 0);
+    await ouvrir(cadeau); await r.locator('#b-cartes').waitFor(); assert.match(r.url(), /#cours-/); assert.equal(await r.locator('.fiche').count(), 4);
+    await r.goBack(); await ouvrir(cadeau); await r.locator('#b-cartes').waitFor(); assert.equal(await r.evaluate(() => JSON.parse(localStorage.getItem('pige')).cours.length), 1, 'rouvrir le lien ne double pas le cours');
+    const t = await page({ sans: true }); await t.evaluate((h) => { history.replaceState(null, '', h); location.reload(); }, cadeau); await t.locator('#b-cartes').waitFor(); // page ouverte directement sur le lien
+    await r.evaluate(() => { navigator.clipboard.write = () => Promise.reject(new Error('non')); }); const [d] = await Promise.all([r.waitForEvent('dialog'), r.click('#b-partager', { noWaitAfter: true })]); assert.match(d.defaultValue(), /#recu-PIGE1\.\S+\.fin$/, 'copie bloquée : le lien se montre'); await d.dismiss();
+  },
+  async 'flashcards : retourner, glisser, rejouer, PDF'() {
+    const p = await page({ sans: true }); await p.click('#b-ex'); await p.locator('#b-cartes').waitFor(); await vue(p, '120-cours-flashcards');
+    const [pdf] = await Promise.all([p.waitForEvent('download'), p.click('#b-pdf')]), brut = fs.readFileSync(await pdf.path(), 'latin1'); assert.match(brut, /^%PDF-1\.4/); assert.match(brut, /\/Count 2/); assert.match(brut, /URI\(http\S+#recu-PIGE1\.\S+\.fin\)/);
+    const debut = Number(brut.match(/startxref\n(\d+)/)[1]); assert.equal(brut.slice(debut, debut + 4), 'xref'); [...brut.slice(debut).matchAll(/^(\d{10}) 00000 n/gm)].forEach(([, o], i) => assert.ok(brut.startsWith(`${i + 1} 0 obj`, Number(o)), `objet ${i + 1}`));
+    await p.click('#b-cartes'); const k = p.locator('.flash'), q = () => p.locator('.face .q').innerText(), fait = () => lire(p, '.pc'), glisser = async (dx) => { const z = await k.boundingBox(), x = z.x + z.width / 2, y = z.y + 60; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y, { steps: 5 }); await p.mouse.up(); };
+    await k.click(); assert.match(await k.getAttribute('class'), /dos/); assert.equal(await p.locator('.face.dos').getAttribute('aria-hidden'), 'false'); assert.ok(await p.locator('#dit').textContent()); await vue(p, '121-flashcard-dos'); await k.click(); assert.doesNotMatch(await k.getAttribute('class'), /dos/);
+    const un = await q(); await glisser(40); assert.equal(await q(), un, 'un petit glissé la laisse'); assert.doesNotMatch(await k.getAttribute('class'), /dos/, 'et ne la retourne pas');
+    await glisser(150); await p.locator('.pc', { hasText: '1/10' }).waitFor(); const deux = await q(); assert.notEqual(deux, un);
+    await glisser(-150); await p.waitForFunction((x) => document.querySelector('.face .q').innerText !== x, deux); assert.equal(await fait(), '1/10'); // ratée : elle reviendra
+    await p.keyboard.press('ArrowRight'); await p.locator('.pc', { hasText: '2/10' }).waitFor();
+    for (let i = 3; i <= 10; i++) { await p.locator('.flash:not([data-part])').waitFor(); await p.click('#b-oui'); await p.locator(i < 10 ? '.pc' : '.score', { hasText: i < 10 ? `${i}/10` : '9 sur 10' }).waitFor(); }
+    assert.match(await lire(p, '.bristol'), new RegExp(deux.slice(0, 12).replace(/[?]/g, '.'))); await vue(p, '122-flashcards-fin'); await p.click('#b-encore'); await p.locator('.pc', { hasText: '0/10' }).waitFor(); await p.click('[data-f=quitter]'); await p.locator('header', { hasText: /[1-9]\d* % su/ }).waitFor();
+    const n = await page({ sans: true }, [340, 640], true); await n.click('#b-ex'); await n.locator('#b-cartes').waitFor(); await vue(n, '123-cours-nuit'); await n.click('#b-cartes'); await n.locator('.flash').waitFor(); await vue(n, '124-flashcard-nuit');
   },
   async 'exercice : indice, étapes, réponse, un autre'() {
     const exo = (n) => JSON.stringify({ enonce: `Exercice ${n}.\nUne plante absorbe **12** CO₂.`, etapes: ['Regarde le bilan.', '12 ÷ 6 = 2', 'Donc 2 glucoses.'], reponse: `2 molécules de glucose (${n})` });

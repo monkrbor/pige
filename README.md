@@ -40,7 +40,8 @@ Gratuit, sans pub, sans compte, code ouvert. Sur iPhone, Android, tablette et or
 - **Faire relire.** L'IA cherche les erreurs du cours et te les montre.
 - **Écouter ses fiches.** Dans un cours de langue, les mots étrangers sont lus avec leur accent, si ton appareil a la voix.
 - **Série de jours.** Pour réviser un peu chaque jour.
-- **Envoyer un cours à un ami.** Un message à coller, sans compte ni IA chez lui.
+- **Flashcards.** Touche la carte pour la retourner, glisse-la à droite si tu sais, à gauche sinon : elle reviendra. Le PDF s'imprime, se coupe et se plie.
+- **Envoyer un cours à un ami.** Un lien : il le touche et le cours s'ouvre, sans compte ni IA chez lui.
 - **Sans internet.** Fiches, quiz et contrôle blanc marchent hors connexion. L'IA, non.
 
 ## Installer
@@ -76,7 +77,7 @@ Branches-en deux : si la préférée n'a plus de crédit ou ne répond pas, l'au
 
 - **Une photo est mal lue.** Reprends-la de plus près, à plat, avec plus de lumière.
 - **L'IA s'est trompée.** Ça arrive, dans un cours, un corrigé ou une note. Touche « Faire relire », corrige avec « Modifier », et garde le cours de ton prof comme référence.
-- **Mes cours ne sont pas sur mon autre appareil.** Chaque appareil garde les siens. Pour en passer un, touche « Envoyer à un ami » et colle le message sur l'autre.
+- **Mes cours ne sont pas sur mon autre appareil.** Chaque appareil garde les siens. Pour en passer un, touche « Partager » et ouvre le lien sur l'autre.
 - **Aucun son.** Monte le volume et vérifie que l'appareil a une voix française (réglages, synthèse vocale).
 - **Un PDF en chinois, japonais ou coréen s'affiche mal.** Prends la page en photo.
 
@@ -92,6 +93,7 @@ JavaScript vanilla, sans construction ni serveur. Le site est servi par GitHub P
 
 | Fichier | Rôle |
 |---|---|
+| `ecrire-pdf.js` | Flashcards en PDF, sans bibliothèque. |
 | `revision.js` | Logique pure : lecture des réponses des IA, niveaux et délais, séances, notes, série, partage. |
 | `app.js` | L'écran, les demandes aux IA et le relais entre elles. |
 | `ias.js` | Les IA : adresses, clés, réponses au fil de l'eau, connexion par compte. |

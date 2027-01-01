@@ -109,12 +109,12 @@ export function lireNote(brut) {
   return Number.isFinite(n) ? { sur20: Math.round(Math.min(20, Math.max(0, n)) * 2) / 2, bien: liste(o.bien), manque: liste(o.manque), conseil: long(o.conseil, 600) } : null;
 }
 
-// Un cours tient dans un code à coller dans un message. À l'arrivée il passe par lire(), comme une réponse d'IA : rien d'autre n'entre.
+// Un cours tient dans un code, mis au bout d'un lien. À l'arrivée il passe par lire(), comme une réponse d'IA : rien d'autre n'entre.
 const passer = async (octets, flux) => new Uint8Array(await new Response(new Blob([octets]).stream().pipeThrough(flux)).arrayBuffer());
-export const CODE = /PIGE1\.([A-Za-z0-9!-]+)/; // sans _ ni * : les messageries en font de l'italique
+export const CODE = /PIGE1\.([A-Za-z0-9!/-]+)/; // « ! » : les messages envoyés avant les liens. Sans _ ni * : les messageries en font de l'italique
 export async function coder(c) {
   const lignes = [{ titre: c.titre, matiere: c.matiere, langue: c.langue }, ...c.fiches.map((f) => ({ fiche: f.titre, points: f.points, etranger: f.mots })), ...c.questions.map((q) => ({ q: q.q, r: q.r, faux: q.faux, pourquoi: q.pourquoi, de: c.fiches.findIndex((f) => f.id === q.fiche) + 1 }))].map((o) => JSON.stringify(o)).join('\n');
-  return `PIGE1.${btoa(Array.from(await passer(new TextEncoder().encode(lignes), new CompressionStream('deflate-raw')), (o) => String.fromCharCode(o)).join('')).replaceAll('+', '-').replaceAll('/', '!').replaceAll('=', '')}`;
+  return `PIGE1.${btoa(Array.from(await passer(new TextEncoder().encode(lignes), new CompressionStream('deflate-raw')), (o) => String.fromCharCode(o)).join('')).replaceAll('+', '-').replaceAll('=', '')}`;
 }
 export async function decoder(texte) {
   const b = atob(texte.match(CODE)[1].replaceAll('-', '+').replaceAll('!', '/')), c = lire(new TextDecoder().decode(await passer(Uint8Array.from(b, (x) => x.charCodeAt(0)), new DecompressionStream('deflate-raw'))).slice(0, 300000));

@@ -45,8 +45,8 @@ for (const [a, b] of [['3', '−3'], ['', ''], ['.', '.'], ['CO', 'CO₂'], ['x2
 eq([R.note(10, 10), R.note(0, 7), R.note(7, 10), R.note(5, 8)], [20, 0, 14, 12.5]);
 
 // Partage : le cours arrive entier, sans la progression, même au milieu d'un message.
-const code = await R.coder({ ...c, controle: '2027-04-02', questions: c.questions.map((e) => ({ ...e, n: 3, vu: T })) }); assert.match(code, /^PIGE1\.[A-Za-z0-9!-]+$/); assert.ok(code.length < 3000, `${code.length} caractères`);
-eq(await R.decoder(`Salut !\n\n${code}\nà demain`), { ...c, doutes: [] }); await assert.rejects(R.decoder(code.slice(0, 200)));
+const code = await R.coder({ ...c, controle: '2027-04-02', questions: c.questions.map((e) => ({ ...e, n: 3, vu: T })) }); assert.match(code, /^PIGE1\.[A-Za-z0-9!/-]+$/); assert.ok(code.length < 3000, `${code.length} caractères`);
+eq(await R.decoder(`Salut !\n\n${code}\nà demain`), { ...c, doutes: [] }); await assert.rejects(R.decoder(code.slice(0, 200))); eq(await R.decoder(code.replaceAll('/', '!')), { ...c, doutes: [] }); // un message d'avant les liens
 eq(R.lire('{"q":"Neuve ?","r":"Oui","de":2}', c.fiches).questions[0].fiche, 'f1');
 
 // Série : d'affilée, sans être cassée par une journée pas finie ni par le changement d'heure.

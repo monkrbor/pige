@@ -1,5 +1,5 @@
 // Pigé sans internet. Le réseau d'abord, pour avoir la dernière version ; la copie gardée ici s'il est coupé ou trop lent.
-const CACHE = 'pige-1', FICHIERS = ['./', 'app.js', 'ias.js', 'lire-pdf.js', 'revision.js', 'exemple.js', 'icone.png', 'manifest.webmanifest'];
+const CACHE = 'pige-1', FICHIERS = ['./', 'app.js', 'ias.js', 'lire-pdf.js', 'ecrire-pdf.js', 'revision.js', 'exemple.js', 'icone.png', 'manifest.webmanifest'];
 addEventListener('install', (e) => { skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS))); });
 addEventListener('activate', (e) => e.waitUntil(clients.claim()));
 addEventListener('fetch', (e) => {

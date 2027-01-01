@@ -2,6 +2,7 @@ import * as R from './revision.js';
 import { EXEMPLE } from './exemple.js';
 import * as IA from './ias.js';
 import { enJpeg, ouvrirPdf } from './lire-pdf.js';
+import { enPdf } from './ecrire-pdf.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -117,6 +118,7 @@ const RATES = { credit: 'n’a plus de crédit ou a atteint sa limite', cle: 're
 // Quelques mots sans photo : c'est un sujet, l'IA écrit le cours elle-même.
 const estSujet = (texte) => !photos.length && texte.split(/\s+/).length <= 40;
 const REGLES = `- Environ trois questions sur quatre ont 3 mauvaises réponses plausibles, de la même nature et de la même longueur que la bonne, et clairement fausses. Les autres ont "faux" vide : l'élève répond de tête.
+- Chaque question se comprend sans voir les réponses proposées, car elle sert aussi de flashcard : pas de « laquelle de ces… ».
 - "pourquoi" : une phrase qui explique ou donne un moyen de s'en souvenir.
 - Formules en caractères simples : x², √, →, ≤, H₂O. Pas de LaTeX.
 - Écris en français. Pour un cours de langue, garde les mots et exemples dans la langue étudiée.`;
@@ -435,6 +437,7 @@ ${cles.length ? `<section><h2>IA payantes, avec ta clé</h2>${cles.map((id) => {
     return `<div style="--f:${fluo(c)}">${barre(`<span class="sous">${c.questions.length ? `${R.maitrise(c.questions)} % su` : ''}</span>`)}
 <div class="l large bloc"><div><label class="vh" for="titre">Titre du cours</label><textarea class="titre" id="titre" rows="1" maxlength="90" spellcheck="false">${esc(c.titre)}</textarea>${c.exemple ? `<p class="sous">Cours d'exemple. Supprime-le quand tu veux.</p>` : c.matiere ? `<p class="sous">${esc(c.matiere)}</p>` : ''}</div>
 ${c.doutes?.length ? `<div class="note" role="note"><strong>À vérifier dans ton cours</strong><ul>${c.doutes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><button class="lien" data-f="vuDoutes" style="justify-self:start">C'est vérifié</button></div>` : ''}
+${c.questions.length ? `<section class="jeu"><button class="pile" data-f="cartes" data-id="${c.id}" tabindex="-1" aria-hidden="true"><span class="bristol"></span><span class="bristol"></span><span class="bristol"><span class="q">${esc(c.questions[0].q)}</span><span class="sous">Touche pour retourner</span></span></button><div class="actions"><h2>${s(c.questions.length, 'flashcard')}</h2><button class="b" id="b-cartes" data-f="cartes" data-id="${c.id}">Jouer les flashcards</button><div class="modes"><button class="b b2" id="b-partager" data-f="envoyer">Partager</button><button class="b b2" id="b-pdf" data-f="telecharger">Télécharger</button></div></div></section>` : ''}
 ${c.questions.length ? `<section class="prepa"><label for="controle">Date du contrôle</label><input type="date" id="controle" min="${R.iso(Date.now())}" value="${venir ? c.controle : ''}"><p class="sous" id="echeance">${echeance(c)}</p><div class="modes"><button class="b b2" id="b-blanc" data-f="blanc" data-id="${c.id}">Contrôle blanc</button>${equipe().length && c.fiches.length ? '<button class="b b2" id="b-exo" data-f="sujet" data-id="exercice">Exercice</button><button class="b b2" id="b-redac" data-f="sujet" data-id="redaction">Rédaction</button>' : ''}</div></section>` : ''}
 <button class="inter" id="b-cache" data-f="cacher" aria-pressed="${cache}"><i></i>Cacher les mots clés</button>${'speechSynthesis' in window && c.fiches.length && !voix ? '<button class="lien" id="b-voix" data-f="ecouter" style="justify-self:start">Écouter les fiches</button>' : ''}
 <div class="fiches ${cache ? 'cache' : ''}">${c.fiches.map((f) => (edite === f.id ? `<form class="bristol fiche" data-id="${f.id}"><label class="vh" for="ed-t">Titre</label><input type="text" id="ed-t" value="${esc(f.titre)}" maxlength="120"><label class="vh" for="ed-p">Points, un par ligne</label><textarea id="ed-p" rows="8">${esc(f.points.join('\n'))}</textarea><p class="sous" style="font-size:14px">Une ligne par point. **Mot** pour surligner.</p><div class="bas"><button class="lien" id="b-ok">Enregistrer</button><button class="lien" type="button" data-f="annulerEdit">Annuler</button><button class="lien" type="button" data-f="oterFiche" data-id="${f.id}">Supprimer</button></div></form>`
@@ -451,6 +454,7 @@ ${voix ? '<div class="pied"><div class="l"><button class="b" id="b-voix" data-f=
     const { q, c } = courante(), rep = seance.rep, fait = total - new Set(rep?.ok ? R.suite(file, true) : file).size;
     const tete = `<header class="l"><button class="rond" data-f="quitter" aria-label="Arrêter le quiz">${icone(I.fermer)}</button><div class="jauge" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${fait}"><i style="width:${(fait / total) * 100}%"></i></div><span class="pc" style="font-size:17px">${fait}/${total}</span></header>`;
     const fiche = c.fiches.find((f) => f.id === q.fiche), retour = file.length > 1 ? 'Elle va revenir.' : 'On la refait tout de suite.';
+    if (seance.cartes) return `<div class="quiz neutre" style="--f:${fluo(c)}">${tete}<div class="l bloc"><div class="paquet" data-reste="${Math.min(3, file.length)}"><button class="flash" id="q" data-f="tourner"><span class="tour"><span class="face ${q.q.length > 110 ? 'long' : ''}"><span class="q">${esc(q.q)}</span><span class="sous">Touche pour retourner</span></span><span class="face dos ${q.r.length + q.pourquoi.length > 190 ? 'long' : ''}" aria-hidden="true"><span class="rep">${esc(q.r.replaceAll('**', ''))}</span>${q.pourquoi ? `<span>${riche(q.pourquoi)}</span>` : ''}</span></span><span class="avis oui" aria-hidden="true">Pigé</span><span class="avis" aria-hidden="true">Pas encore</span></button></div><p class="vh" role="status" id="dit"></p></div><div class="pied" style="background:linear-gradient(transparent,var(--sol) 26%)"><div class="l deux" style="grid-template-columns:1fr 1fr"><button class="b b2" id="b-non" data-f="trier" data-id="0">Pas encore</button><button class="b" id="b-oui" data-f="trier" data-id="1">Pigé</button></div></div></div>`;
     if (seance.ouverte) return `<div class="quiz neutre" style="--f:${fluo(c)}">${tete}<div class="l bloc"><div class="bristol carte"><p class="sous">${esc(q.q)}</p><p class="rep" id="q" tabindex="-1">${riche(q.r)}</p>${q.pourquoi ? `<p>${riche(q.pourquoi)}</p>` : ''}</div></div><div class="pied" style="background:none"><div class="l deux" style="grid-template-columns:1fr 1fr"><button class="b b2" id="b-non" data-f="juger" data-id="0">Pas encore</button><button class="b" id="b-oui" data-f="juger" data-id="1">Pigé</button></div></div></div>`;
     if (rep) return `<div class="quiz ${rep.ok ? 'ok' : 'non'}" style="--f:${fluo(c)}">${tete}<div class="l bloc"><p class="verdict" id="q" tabindex="-1" role="status">${rep.ok ? 'Pigé !' : 'Pas encore'}</p>${rep.libre ? '' : `<div class="bristol carte" style="min-height:0"><p class="sous">${esc(q.q)}</p>${rep.ok ? '' : `<p><span class="vh">Ta réponse : </span><s>${esc(rep.choisi)}</s></p>`}<p class="rep">${esc(q.r)}</p>${q.pourquoi ? `<p>${riche(q.pourquoi)}</p>` : ''}${!rep.ok && fiche ? `<p class="sous">Fiche : ${esc(fiche.titre)}</p>` : ''}</div>`}${rep.ok ? '' : `<p>${retour}</p>`}${aide(file[0])}</div><div class="pied" style="background:none"><div class="l"><button class="b" id="b-suite" data-f="continuer">Continuer</button></div></div></div>`;
     return `<div class="quiz neutre" style="--f:${fluo(c)}">${tete}<div class="l bloc"><div class="bristol carte"><p class="q" id="q" tabindex="-1">${esc(q.q)}</p>${q.faux.length ? '' : '<p class="sous">Réponds dans ta tête, ou à voix haute.</p>'}</div>${q.faux.length ? `<div class="choix">${seance.ordre.map((x, i) => `<button data-f="repondre" data-id="${i}"><kbd aria-hidden="true">${i + 1}</kbd><span>${esc(x)}</span></button>`).join('')}</div>` : ''}</div>${q.faux.length ? '' : `<div class="pied" style="background:none"><div class="l"><button class="b" id="b-voir" data-f="voir">Voir la réponse</button></div></div>`}</div>`;
@@ -501,11 +505,11 @@ function noter() { // toujours recalculé depuis l'état d'avant la copie : chan
 }
 
 function bilan() {
-  const { total, rates, cours: id } = seance, bon = total - rates.size, qs = !id ? toutes() : cours(id) ? questions(cours(id)) : [], reste = R.dues(qs, Date.now()).length, apres = R.prochaine(qs);
+  const { total, rates, cours: id, cartes } = seance, bon = total - rates.size, qs = !id ? toutes() : cours(id) ? questions(cours(id)) : [], reste = R.dues(qs, Date.now()).length, apres = R.prochaine(qs);
   const mot = !rates.size ? 'Tout du premier coup.' : bon * 2 >= total ? 'Le reste a fini par rentrer.' : 'Dur, mais tout est rentré à la fin.';
   return `<div class="quiz ${rates.size ? 'neutre' : 'ok'}" style="--f:${FLUOS[0]}"><header class="l"><span class="logo">Pigé</span></header><div class="l bloc"><div><p class="score" id="q" tabindex="-1" aria-label="${bon} sur ${total}">${bon}<span style="font-size:.42em;letter-spacing:-.03em"> sur ${total}</span></p><p style="font-size:21px;font-weight:500;margin-top:14px">${mot}</p><p style="margin-top:4px">${reste ? `Encore ${s(reste, 'question')} à revoir aujourd'hui.` : apres ? `Prochaines questions ${quand(apres)}.` : ''}</p></div>
 ${rates.size ? `<div class="bristol carte" style="min-height:0;align-content:start"><h2>À garder à l'œil</h2><ul>${[...rates].map((k) => trouver(k)).filter(Boolean).map(({ q }) => `<li style="padding-block:9px;border-top:1px solid var(--trait)">${esc(q.q)}<br><strong style="font-weight:600">${esc(q.r)}</strong></li>`).join('')}</ul></div>` : ''}</div>
-<div class="pied" style="background:none"><div class="l ${reste ? 'deux' : ''}">${reste ? `<button class="b" id="b-encore" data-f="reviser" data-id="${id ?? ''}">Continuer</button>` : ''}<button class="b ${reste ? 'b2' : ''}" id="b-fin" data-f="terminer">Terminer</button></div></div></div>`;
+<div class="pied" style="background:none"><div class="l ${reste || cartes ? 'deux' : ''}">${reste || cartes ? `<button class="b" id="b-encore" data-f="${cartes ? 'cartes' : 'reviser'}" data-id="${id ?? ''}">${cartes ? 'Rejouer' : 'Continuer'}</button>` : ''}<button class="b ${reste || cartes ? 'b2' : ''}" id="b-fin" data-f="terminer">Terminer</button></div></div></div>`;
 }
 
 const trouver = (cle) => { const [i, j] = cle.split('/'), c = cours(i), q = c?.questions.find((x) => x.id === j); return q && { c, q }; };
@@ -601,8 +605,29 @@ const gestes = {
   juste(i) { const j = copie.justes; if (!j.delete(+i)) j.add(+i); noter(); rendre(); },
   finBlanc() { const id = copie.cours; if (copies.includes(copie)) annoncer('Copie gardée. Touche « Contrôle blanc » pour la finir.'); copie = null; aller(`cours-${id}`); },
   async envoyer() {
-    const c = cours(param()), code = await R.coder(c);
-    try { await navigator.clipboard.writeText(`Mon cours « ${c.titre} » sur Pigé.${surSite ? ` Va sur ${location.origin}${location.pathname},` : ' Ouvre Pigé,'} touche « Ajouter un cours », et colle tout ce message à la place du texte :\n\n${code}`); annoncer('Copié. Colle-le dans un message à ton ami.'); } catch { annoncer('Copie refusée par le navigateur'); }
+    const c = cours(param()), adresse = lien(c);
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) try { return await navigator.share({ title: c.titre, text: `Mes flashcards « ${c.titre} »`, url: await adresse }); } catch (e) { if (e.name === 'AbortError') return; }
+    try { // la promesse va dans le presse-papiers : Safari refuse une copie qui arrive après une attente
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': adresse.then((a) => new Blob([a], { type: 'text/plain' })) })]); annoncer('Lien copié. Colle-le dans un message : il ouvre le cours.');
+    } catch { if (surSite) prompt('Copie ce lien et envoie-le :', await adresse); else annoncer('Copie refusée par le navigateur'); }
+  },
+  async telecharger() {
+    const c = cours(param()), b = $('b-pdf'); b.disabled = true;
+    try {
+      const data = await enPdf(c.titre, c.questions, fluo(c), await lien(c)), filename = `Flashcards ${c.titre.replace(/[\\/:*?"<>|]/g, ' ')}.pdf`;
+      if (surSite) { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } else await (await window.claude.use('downloads')).save({ filename, data });
+      annoncer('PDF prêt. Tu peux l’imprimer ou l’envoyer.');
+    } catch { annoncer('Le PDF n’a pas été enregistré'); }
+    b.disabled = false;
+  },
+  cartes(id) { const file = R.melanger(cours(id).questions).map((q) => `${id}/${q.id}`); seance = { cartes: true, cours: id, file, total: file.length, rates: new Set() }; presenter(); $('mot').hidden = true; aller('quiz'); },
+  tourner(_, k) {
+    if (glisse) return; // un glissé qui revient n'est pas un toucher
+    const dos = k.classList.toggle('dos'), [a, b] = k.querySelectorAll('.face'); a.ariaHidden = dos; b.ariaHidden = !dos; $('dit').textContent = dos ? b.innerText : a.innerText;
+  },
+  trier(n) { // la carte s'envole du côté choisi, puis la suivante arrive
+    const k = $('q'), oui = n === '1'; if (k.dataset.part) return; k.dataset.part = k.dataset.avis = n; k.style.translate = `${oui ? 110 : -110}vw`; k.style.rotate = `${oui ? 14 : -14}deg`;
+    setTimeout(() => { if (!seance?.cartes || !k.isConnected) return; juger(oui, true); gestes.continuer(); }, 230);
   },
   reviser(id) {
     const qs = id ? questions(cours(id)).map((q) => ({ ...q, id: `${id}/${q.id}` })) : toutes(), file = R.seance(qs, Date.now());
@@ -622,8 +647,12 @@ document.addEventListener('submit', (e) => {
   const id = e.target.dataset.id, points = $('ed-p').value.split('\n').map((x) => x.replace(/^[-•]\s*/, '').trim()).filter(Boolean), titre = $('ed-t').value.trim();
   edite = null; if (points.length) modifier(param(), (c) => ({ fiches: c.fiches.map((f) => (f.id === id ? { ...f, titre: titre || f.titre, points } : f)) })); rendre();
 });
+// Le lien contient le cours entier, après le # : il ne passe par aucun serveur. « .fin » protège la dernière lettre, que des messageries coupent.
+const lien = async (c) => `${surSite ? location.origin + location.pathname : 'https://monkrbor.github.io/pige/'}#recu-${await R.coder(c)}.fin`;
+function ouvrirLien() { if (R.CODE.test(location.hash)) { const texte = location.hash; history.replaceState(null, '', '#'); recevoir(texte); } } // sans laisser le lien dans l'historique : « Retour » ajouterait le cours une deuxième fois
+const memeCours = (a) => (b) => a.titre === b.titre && a.questions.map((q) => q.q).join() === b.questions.map((q) => q.q).join();
 async function recevoir(texte) {
-  try { const id = creer(await R.decoder(texte), 'Cours reçu'); colle = ''; ecrireLocal(CLE + '-colle', ''); aller(`cours-${id}`); annoncer(`« ${cours(id).titre} » est dans tes cours`); } catch { annoncer('Ce code est incomplet. Recopie tout le message de ton ami.'); }
+  try { const lu = await R.decoder(texte), id = etat.cours.find(memeCours(lu))?.id ?? creer(lu, 'Cours reçu'); colle = ''; ecrireLocal(CLE + '-colle', ''); aller(`cours-${id}`); annoncer(`« ${cours(id).titre} » est dans tes cours`); } catch { annoncer('Ce lien est incomplet. Demande à ton ami de le renvoyer, ou de t’envoyer le PDF.'); }
 }
 document.addEventListener('input', (e) => { if (e.target.form?.id === 'copie') { copie.saisies[e.target.name] = e.target.value; copies = [copie, ...copies.filter((x) => x.cours !== copie.cours)]; noterCopies(); } if (e.target.id === 'brouillon') { exo.texte = e.target.value; noterExo(); if ($('b-noter')) $('b-noter').disabled = !exo.texte.trim(); } if (e.target.id === 'colle') { if (R.CODE.test(e.target.value)) return recevoir(e.target.value); colle = e.target.value; ecrireLocal(CLE + '-colle', colle); if ($('b-faire')) $('b-faire').disabled = !(!ouvre && equipe().length && (photos.length || colle.trim())); } });
 document.addEventListener('change', (e) => {
@@ -636,7 +665,21 @@ document.addEventListener('keydown', (e) => {
   if (e.target.id === 'titre' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
   if (e.target.form?.id === 'copie' && e.key === 'Enter' && e.target.type !== 'submit') e.preventDefault(); // Entrée ne rend pas la copie
   if (vue() !== 'quiz' || e.ctrlKey || e.metaKey || !seance?.file.length) return;
+  if (seance.cartes && /^Arrow(Left|Right)$/.test(e.key)) gestes.trier(e.key === 'ArrowRight' ? '1' : '0');
   if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choix button')[e.key - 1]?.click();
+});
+
+// Flashcard : la glisser à droite pour « Pigé », à gauche pour « Pas encore ».
+let doigt = null, glisse = false;
+document.addEventListener('pointerdown', (e) => { const k = e.target.closest('.flash'); glisse = false; if (k && e.isPrimary && !e.button && !k.dataset.part) doigt = { k, x: e.clientX, dx: 0 }; });
+document.addEventListener('pointermove', (e) => {
+  if (!doigt || !e.isPrimary) return; const { k, x } = doigt, dx = doigt.dx = e.clientX - x; if (Math.abs(dx) < 8 && !glisse) return;
+  glisse = true; k.style.transition = 'none'; k.style.translate = `${dx}px`; k.style.rotate = `${dx / 24}deg`; if (Math.abs(dx) > 40) k.dataset.avis = dx > 0 ? '1' : '0'; else delete k.dataset.avis;
+});
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => {
+  if (!doigt) return; const { k, dx } = doigt; doigt = null; k.style.transition = '';
+  if (t === 'pointerup' && Math.abs(dx) > 90) return gestes.trier(dx > 0 ? '1' : '0');
+  k.style.translate = k.style.rotate = ''; delete k.dataset.avis;
 });
 
 const estPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
@@ -667,9 +710,9 @@ for (const t of ['dragover', 'drop', 'dragleave']) addEventListener(t, (e) => {
   e.preventDefault(); $('depot')?.classList.toggle('survol', t === 'dragover'); if (t === 'drop') { ajouter([...e.dataTransfer.files]); if (vue() === '') aller('ajout'); }
 });
 addEventListener('paste', (e) => { if (vue() === 'ajout' && !gen?.ctl && limites?.images && e.clipboardData.files.length) { e.preventDefault(); ajouter([...e.clipboardData.files]); } });
-addEventListener('hashchange', () => { taire(); seTaire(); if (exo?.attend && vue() !== 'exo') { exo.ctl.abort(); if (exo.d) exo.attend = false; else exo = null; } rendre(); });
+addEventListener('hashchange', () => { ouvrirLien(); taire(); seTaire(); if (exo?.attend && vue() !== 'exo') { exo.ctl.abort(); if (exo.d) exo.attend = false; else exo = null; } rendre(); });
 addEventListener('pagehide', () => seTaire());
 if (surSite) navigator.serviceWorker?.register('sw.js').catch(() => {}); // sans lui, Pigé marche pareil, mais pas hors ligne
 document.addEventListener('visibilitychange', () => { if (!document.hidden && vue() === '') rendre(); }); // nouveau jour, nouvelles questions
 
-rendre(); synchroniser();
+ouvrirLien(); rendre(); synchroniser();
