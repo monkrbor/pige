@@ -49,6 +49,11 @@ const code = await R.coder({ ...c, controle: '2027-04-02', questions: c.question
 eq(await R.decoder(`Salut !\n\n${code}\nà demain`), { ...c, doutes: [] }); await assert.rejects(R.decoder(code.slice(0, 200))); eq(await R.decoder(code.replaceAll('/', '!')), { ...c, doutes: [] }); // un message d'avant les liens
 eq(R.lire('{"q":"Neuve ?","r":"Oui","de":2}', c.fiches).questions[0].fiche, 'f1');
 
+// Fiche de révision : des tableaux bien carrés, qui voyagent avec le cours.
+const f = R.lire('{"essentiel":"Une idée"}\n{"section":"T","colonnes":["a","b"],"lignes":[["1"],["2","3","4"],[],"x"]}\n{"section":"P","points":["p"]}\n{"section":"vide"}').synthese;
+eq(f, { parties: [{ titre: 'T', colonnes: ['a', 'b'], lignes: [['1', ''], ['2', '3'], ['x', '']] }, { titre: 'P', points: ['p'] }], essentiel: 'Une idée' });
+eq((await R.decoder(await R.coder({ ...c, synthese: f }))).synthese, f); assert.equal(R.lire('{"q":"Q ?","r":"R"}').synthese, undefined);
+
 // Série : d'affilée, sans être cassée par une journée pas finie ni par le changement d'heure.
 const J = (...n) => n.map((k) => R.iso(R.jour(T, k)));
 eq([[], J(0), J(-1), J(-2), J(-1, 0, 1), J(-3, -1, 0), J(-4, -3, -2, -1)].map((v) => R.serie(v, T)), [0, 1, 1, 0, 2, 2, 4]);

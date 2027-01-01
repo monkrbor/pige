@@ -25,7 +25,12 @@ export function lire(brut, fiches = []) {
       const r = texte(o.r), faux = [...new Set((Array.isArray(o.faux) ? o.faux : []).map((x) => texte(x)).filter((x) => x && nu(x) !== nu(r)))].slice(0, 3);
       const f = c.fiches[(Number(o.de) || 0) - 1] ?? c.fiches.at(-1);
       c.questions.push({ id: `q${c.questions.length}`, fiche: f?.id ?? null, q: texte(o.q), r, faux: faux.length >= 2 ? faux : [], pourquoi: texte(o.pourquoi), n: 0, du: 0, vu: 0 });
-    } else if (texte(o.titre)) { c.titre = texte(o.titre, 90); c.matiere = texte(o.matiere, 40); if (/^(?!fr)[a-z]{2}(-[A-Z]{2})?$/.test(o.langue)) c.langue = o.langue; }
+    } else if (texte(o.section)) { // fiche de révision : des tableaux, ou des points
+      const colonnes = (Array.isArray(o.colonnes) ? o.colonnes : []).map((x) => texte(x, 60)).slice(0, 5), lignes = (Array.isArray(o.lignes) ? o.lignes : []).map((l) => colonnes.map((_, i) => texte(l?.[i], 200))).filter((l) => l.some(Boolean)).slice(0, 80);
+      const points = (Array.isArray(o.points) ? o.points : []).map((p) => texte(p)).filter(Boolean).slice(0, 8), titre = texte(o.section, 120);
+      if (lignes.length || points.length) (c.synthese ??= { parties: [] }).parties.push({ titre, ...(lignes.length ? { colonnes, lignes } : { points }) });
+    } else if (texte(o.essentiel)) c.synthese = { parties: [], ...c.synthese, essentiel: texte(o.essentiel) };
+    else if (texte(o.titre)) { c.titre = texte(o.titre, 90); c.matiere = texte(o.matiere, 40); if (/^(?!fr)[a-z]{2}(-[A-Z]{2})?$/.test(o.langue)) c.langue = o.langue; }
     else if (texte(o.doute)) c.doutes.push(texte(o.doute));
   }
   return c;
@@ -113,7 +118,7 @@ export function lireNote(brut) {
 const passer = async (octets, flux) => new Uint8Array(await new Response(new Blob([octets]).stream().pipeThrough(flux)).arrayBuffer());
 export const CODE = /PIGE1\.([A-Za-z0-9!/-]+)/; // « ! » : les messages envoyés avant les liens. Sans _ ni * : les messageries en font de l'italique
 export async function coder(c) {
-  const lignes = [{ titre: c.titre, matiere: c.matiere, langue: c.langue }, ...c.fiches.map((f) => ({ fiche: f.titre, points: f.points, etranger: f.mots })), ...c.questions.map((q) => ({ q: q.q, r: q.r, faux: q.faux, pourquoi: q.pourquoi, de: c.fiches.findIndex((f) => f.id === q.fiche) + 1 }))].map((o) => JSON.stringify(o)).join('\n');
+  const lignes = [{ titre: c.titre, matiere: c.matiere, langue: c.langue }, ...c.fiches.map((f) => ({ fiche: f.titre, points: f.points, etranger: f.mots })), ...(c.synthese ? [{ essentiel: c.synthese.essentiel }, ...c.synthese.parties.map(({ titre, ...p }) => ({ section: titre, ...p }))] : []), ...c.questions.map((q) => ({ q: q.q, r: q.r, faux: q.faux, pourquoi: q.pourquoi, de: c.fiches.findIndex((f) => f.id === q.fiche) + 1 }))].map((o) => JSON.stringify(o)).join('\n');
   return `PIGE1.${btoa(Array.from(await passer(new TextEncoder().encode(lignes), new CompressionStream('deflate-raw')), (o) => String.fromCharCode(o)).join('')).replaceAll('+', '-').replaceAll('=', '')}`;
 }
 export async function decoder(texte) {

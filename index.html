@@ -154,6 +154,14 @@ details[open] summary .ic{transform:rotate(90deg)}
 .avis{position:absolute;top:18px;right:20px;z-index:2;padding:0 14px;border-radius:12px;background:#ff9ecb;color:#18206b;font:400 24px/1.9 'Playwrite FR Moderne',cursive;rotate:6deg;opacity:0;transition:opacity .12s}.avis.oui{left:20px;right:auto;background:#8df0a8;rotate:-6deg}
 .flash[data-avis='1'] .oui,.flash[data-avis='0'] .avis:not(.oui){opacity:1}
 
+/* Fiche de révision : une feuille, à l'écran comme à l'impression */
+.synthese h1{font-size:clamp(30px,7.5vw,46px)}.essentiel{font-size:20px;line-height:1.45;font-weight:500;padding:18px 20px;border-radius:14px;background:light-dark(color-mix(in srgb,var(--f) 38%,#fff),#1c2350);margin-bottom:26px;max-width:70ch}
+.parties{columns:2 400px;column-gap:36px}.parties section{break-inside:avoid;padding-bottom:30px}.parties h2{margin-bottom:12px}.parties h2 span{--c:light-dark(var(--f),color-mix(in srgb,var(--f) 45%,transparent));background:linear-gradient(var(--c),var(--c)) no-repeat 0 82%/100% 46%;padding-inline:3px;margin-left:-3px}
+.defile{overflow-x:auto;border-radius:12px;box-shadow:inset 0 0 0 1px var(--trait)}table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.35}thead th{font-size:14px;font-weight:500;color:var(--doux)}
+.defile :is(td,th){padding:10px 14px;text-align:left;vertical-align:middle}tbody tr{border-top:1px solid var(--trait)}tbody tr:nth-child(odd){background:light-dark(#18206b0a,#ffffff0a)}tbody th{font-weight:600}.defile .signe{font-size:30px;line-height:1.3;font-weight:500;text-align:center}
+.parties li{padding-inline-start:18px;position:relative}.parties li+li{margin-top:8px}.parties li::before{content:'';position:absolute;inset-inline-start:2px;top:.62em;width:7px;height:7px;border-radius:50%;background:currentColor}
+@page{margin:13mm}@media print{:root{color-scheme:light!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{height:auto}body{font-size:11pt}#app{display:block;min-height:0}header,.pied,#mot,.synthese .lien,.synthese .note{display:none!important}.synthese .l{max-width:none;padding:0}.parties{columns:2;column-gap:8mm}.parties section{break-inside:auto}tr,h2{break-inside:avoid;break-after:auto}h2{break-after:avoid}table{font-size:10pt}.defile{overflow:visible}.defile :is(td,th){padding:3px 9px}.defile .signe{font-size:16pt;line-height:1.25}.synthese h1{font-size:24pt}.essentiel{font-size:12pt;padding:10px 14px;margin-bottom:14px}.parties section{padding-bottom:16px}.parties h2{font-size:14pt;margin-bottom:6px}.synthese .bloc{padding:0;gap:10px}}
+
 /* Quiz */
 .quiz{flex:1;display:flex;flex-direction:column;background:var(--sol);transition:background-color .25s}
 .quiz>.l{max-width:680px}.quiz>.bloc{margin-block:auto}
